@@ -1030,7 +1030,7 @@ async function postApprovedCertificate(req, res, next, config) {
 app.post('/api/v1/accounting/sources/client-certificates/:id/post', checkOrigin, writeLimiter, currentSession, (req,res,next) =>
   postApprovedCertificate(req,res,next,{collection:'clientCertificates',module:'client_certificates',builder:accounting.buildClientCertificateJournal,accountError:'client_certificate_accounts_must_be_active_asset_and_revenue',auditAction:'client_certificate_auto_post'}));
 app.post('/api/v1/accounting/sources/subcontract-certificates/:id/post', checkOrigin, writeLimiter, currentSession, (req,res,next) =>
-  postApprovedCertificate(req,res,next,{collection:'subcontractCertificates',module:'subcontract_certificates',builder:accounting.buildSubcontractCertificateJournal,accountError:'subcontract_certificate_accounts_must_be_active_expense_and_liability',auditAction:'subcontract_certificate_auto_post'});
+  postApprovedCertificate(req,res,next,{collection:'subcontractCertificates',module:'subcontract_certificates',builder:accounting.buildSubcontractCertificateJournal,accountError:'subcontract_certificate_accounts_must_be_active_expense_and_liability',auditAction:'subcontract_certificate_auto_post'}));
 
 app.post('/api/v1/accounting/sources/cheques/:id/settle', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   if (!canAccount(req, 'w') || !can(req.user, 'cheques', 'w')) return fail(res, 403, 'forbidden');
