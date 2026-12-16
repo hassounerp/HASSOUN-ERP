@@ -136,7 +136,7 @@ function buildClientReceiptJournal(record) {
   }
   const project = typeof record.project === 'string' ? record.project.trim() : '';
   const description = ('تحصيل من العميل' + (project ? ' - ' + project : '')).slice(0, 500);
-  const amount = (amountCents / 100).toFixed(2);
+  const amount = String(Math.floor(amountCents / 100)) + '.' + String(amountCents % 100).padStart(2, '0');
   return {
     ok: true,
     journal: {
