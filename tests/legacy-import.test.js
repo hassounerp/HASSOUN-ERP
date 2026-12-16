@@ -34,3 +34,16 @@ test('legacy backup preparation rejects malformed rows and unsafe snapshot IDs',
   assert.throws(() => buildLegacyBatches({ clients: [null] }, 'snapshot-1'), TypeError);
   assert.throws(() => buildLegacyBatches({ clients: [] }, '../bad'), TypeError);
 });
+
+test('legacy batches stay below the HTTP body limit and split on bytes', () => {
+  const prepared = buildLegacyBatches({
+    clients: Array.from({ length: 8 }, (_, i) => ({ name: 'x'.repeat(5000) + i }))
+  }, 'snapshot-bytes', 250, 12000);
+  assert.ok(prepared.batches.length > 1);
+  for (const batch of prepared.batches) {
+    assert.ok(Buffer.byteLength(JSON.stringify({ records: batch }), 'utf8') <= 12000);
+  }
+});
+test('legacy preparation rejects a single record larger than the API limit', () => {
+  assert.throws(() => buildLegacyBatches({ clients: [{ note: 'x'.repeat(65 * 1024) }] }, 'snapshot-large'), RangeError);
+});
