@@ -412,15 +412,30 @@ const _rd104=render;render=function(){_rd104();if(SES)forcePw()};
 
 
 /* ===== HASSOUN v10.4: visual identity — login screen (same logic, new look) ===== */
-const APP_VERSION='11.2.4';
-showLogin=function(msg){let o=document.getElementById('loginBox');if(!o){o=document.createElement('div');o.id='loginBox';document.body.appendChild(o)}
-o.removeAttribute('style');o.className='lg-wrap';
-o.innerHTML=`<div class="lg-card"><img class="lg-mark" src="assets/mark.png" alt=""><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>v${APP_VERSION}</small></div><input id="lu" placeholder="اسم المستخدم" autocomplete="username"><div class="lg-pw"><input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button type="button" id="lgEye" aria-label="إظهار كلمة المرور">👁</button></div><button class="lg-btn" id="lb">دخول</button><div class="lg-row"><a id="lgForgot" role="button" tabindex="0">نسيت كلمة المرور؟</a><span>🔒 يعمل محلياً بدون إنترنت</span></div><div id="lm"></div></div>`;
-const lm=t=>document.getElementById('lm').textContent=t;lm(msg||'');
-document.getElementById('lgEye').onclick=()=>{const p=document.getElementById('lp');p.type=p.type==='password'?'text':'password'};
-document.getElementById('lgForgot').onclick=()=>lm('اطلب من مدير النظام إعادة تعيين كلمة المرور من شاشة المستخدمين.');
-const go1=async()=>{const f=jget('hs_fail',{n:0,t:0});if(Date.now()<f.t)return lm(`محاولات كثيرة. انتظر ${Math.ceil((f.t-Date.now())/1000)} ثانية`);const u=users.find(x=>x.u.toLowerCase()===lu.value.trim().toLowerCase()),hh=await pbk(lp.value,u?u.s:'00'.repeat(16));if(u&&u.on&&hh===u.h){localStorage.removeItem('hs_fail');SES=u.u;sessionStorage.setItem('hs_ses',SES);audit('دخول');o.remove();bump();navBuild();go('dashboard')}else{f.n++;if(f.n>=5){f.t=Date.now()+60000;f.n=0}localStorage.setItem('hs_fail',JSON.stringify(f));audit('محاولة دخول فاشلة: '+lu.value.slice(0,30));lm('بيانات الدخول غير صحيحة')}};
-lb.onclick=go1;lp.onkeydown=e=>{if(e.key==='Enter')go1()};lu.onkeydown=e=>{if(e.key==='Enter')lp.focus()};lu.focus()};
+const APP_VERSION='11.2.5';
+showLogin=async function(msg){
+ let o=document.getElementById('loginBox');if(!o){o=document.createElement('div');o.id='loginBox';document.body.appendChild(o)}
+ o.removeAttribute('style');o.className='lg-wrap';
+ const activeAdmin=users.some(x=>x&&typeof x.u==='string'&&x.u.trim().length>=3&&typeof x.s==='string'&&/^[0-9a-f]{32}$/i.test(x.s)&&typeof x.h==='string'&&/^[0-9a-f]{64}$/i.test(x.h)&&x.role==='admin'&&x.on===true);
+ const localForm=activeAdmin
+ ? '<input id="lu" placeholder="اسم المستخدم" autocomplete="username"><div class="lg-pw"><input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button type="button" id="lgEye" aria-label="إظهار كلمة المرور">👁</button></div><button class="lg-btn" id="lb">دخول محلي</button><div class="lg-row"><a id="lgForgot" role="button" tabindex="0">نسيت كلمة المرور؟</a><span>🔒 دخول محلي</span></div>'
+ : '<p style="color:#9a6b24">أول تشغيل: أنشئ حساب المدير المحلي لهذا الجهاز. هذا ليس حساب الشركة المركزي.</p><input id="setupUser" placeholder="اسم المدير" autocomplete="username"><input id="setupPass" type="password" placeholder="كلمة مرور قوية (12 حرفاً على الأقل)" autocomplete="new-password"><input id="setupConfirm" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password"><button class="lg-btn" id="setupBtn">إنشاء حساب المدير المحلي</button>';
+ o.innerHTML='<div class="lg-card"><img class="lg-mark" src="assets/mark.png" alt=""><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>v11.2.5</small></div>'+localForm+'<div style="border-top:1px solid #e5eaf1;margin-top:16px;padding-top:14px;text-align:right"><b>حساب الشركة المركزي</b><input id="serverLoginUrl" placeholder="رابط الخادم HTTPS" autocomplete="url"><input id="serverLoginUser" placeholder="اسم المستخدم المركزي" autocomplete="username"><input id="serverLoginPass" type="password" placeholder="كلمة المرور المركزية" autocomplete="current-password"><button class="lg-btn" id="serverLoginBtn">دخول إلى حساب الشركة</button></div><div id="lm"></div></div>';
+ const lm=t=>{const el=document.getElementById('lm');if(el)el.textContent=t||''};lm(msg||'');
+ const enter=async username=>{SERVER_USER=null;AUTH_MODE='local';localStorage.setItem('hs_auth_mode','local');localStorage.removeItem('hs_server_username');SES=username;sessionStorage.setItem('hs_ses',SES);audit('دخول محلي');o.remove();bump();navBuild();go('dashboard')};
+ if(activeAdmin){
+  document.getElementById('lgEye').onclick=()=>{const p=document.getElementById('lp');p.type=p.type==='password'?'text':'password'};
+  document.getElementById('lgForgot').onclick=()=>lm('اطلب من مدير النظام إعادة تعيين كلمة المرور. إذا كان هذا أول جهاز، استخدم إعداد المدير المحلي بعد مسح بيانات التطبيق فقط عند التأكد من عدم وجود بيانات مهمة.');
+  const go1=async()=>{const f=jget('hs_fail',{n:0,t:0});if(Date.now()<f.t)return lm('محاولات كثيرة. انتظر '+Math.ceil((f.t-Date.now())/1000)+' ثانية');const name=document.getElementById('lu').value.trim();const pw=document.getElementById('lp').value;const u=users.find(x=>x.u.toLowerCase()===name.toLowerCase()),hh=await pbk(pw,u?u.s:'00'.repeat(16));if(u&&u.on&&hh===u.h){localStorage.removeItem('hs_fail');await enter(u.u)}else{f.n++;if(f.n>=5){f.t=Date.now()+60000;f.n=0}localStorage.setItem('hs_fail',JSON.stringify(f));audit('محاولة دخول فاشلة: '+name.slice(0,30));lm('بيانات الدخول المحلية غير صحيحة')}};
+  document.getElementById('lb').onclick=go1;document.getElementById('lp').onkeydown=e=>{if(e.key==='Enter')go1()};
+ }else{
+  const setup=async()=>{const name=document.getElementById('setupUser').value.trim(),pw=document.getElementById('setupPass').value,confirm=document.getElementById('setupConfirm').value;if(!/^[\\p{L}\\p{N}_.-]{3,40}$/u.test(name))return lm('اسم المستخدم يجب أن يكون من 3 إلى 40 حرفاً أو رقماً');if(pw.length<12)return lm('كلمة المرور يجب ألا تقل عن 12 حرفاً');if(pw!==confirm)return lm('تأكيد كلمة المرور غير مطابق');const b=document.getElementById('setupBtn');b.disabled=true;try{users.push(await mkUser(name,pw,'admin'));saveUsers();await enter(name)}catch(e){b.disabled=false;lm('تعذر إنشاء حساب المدير المحلي. حاول مرة أخرى.')}};
+  document.getElementById('setupBtn').onclick=setup;document.getElementById('setupConfirm').onkeydown=e=>{if(e.key==='Enter')setup()};
+ }
+ const loginCentral=async()=>{const url=document.getElementById('serverLoginUrl').value.trim(),username=document.getElementById('serverLoginUser').value,password=document.getElementById('serverLoginPass').value,b=document.getElementById('serverLoginBtn');if(!username.trim()||!password)return lm('أدخل بيانات حساب الشركة المركزي');b.disabled=true;try{if(url){const saved=await window.hsFS.apiConfigSet(url);if(!saved||!saved.ok)throw new Error('invalid_api_url')}const result=await window.hsFS.apiLogin({username,password});if(!result||!result.ok)throw new Error(result&&result.error==='invalid_credentials'?'invalid_credentials':'central_connection_failed');await enterServer(result.user)}catch(e){b.disabled=false;lm(e.message==='invalid_credentials'?'بيانات الحساب المركزي غير صحيحة':e.message==='invalid_api_url'?'رابط الخادم غير صالح؛ استخدم HTTPS':'تعذر الاتصال بخادم الشركة أو تحميل بياناته')}};
+ document.getElementById('serverLoginBtn').onclick=loginCentral;
+ try{const cfg=await window.hsFS.apiConfigGet();if(cfg&&cfg.configured)document.getElementById('serverLoginUrl').value=cfg.baseUrl}catch(_){}
+};
 if(!SES)showLogin();
 
 /* ===== HASSOUN v10.6: dashboard charts (inline SVG, no libraries, CSP-safe) ===== */
