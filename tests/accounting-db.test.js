@@ -42,6 +42,28 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
     await assert.rejects(client.query('COMMIT'), error => error.code === '23514');
     await client.query('ROLLBACK');
 
+    await client.query('BEGIN');
+    const wrongTotal = await client.query(
+      "INSERT INTO hs_journals(period_id,journal_date,description,total) VALUES($1,'2026-03-03','Wrong journal total','99.00') RETURNING id",
+      [period.rows[0].id]
+    );
+    await client.query("INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit) VALUES($1,1,'1000',100,0)", [wrongTotal.rows[0].id]);
+    await client.query("INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit) VALUES($1,2,'4000',0,100)", [wrongTotal.rows[0].id]);
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [wrongTotal.rows[0].id]);
+    await assert.rejects(client.query('COMMIT'), error => error.code === '23514');
+    await client.query('ROLLBACK');
+
+    await client.query('BEGIN');
+    const outsidePeriod = await client.query(
+      "INSERT INTO hs_journals(period_id,journal_date,description,total) VALUES($1,'2027-01-01','Outside period journal','100.00') RETURNING id",
+      [period.rows[0].id]
+    );
+    await client.query("INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit) VALUES($1,1,'1000',100,0)", [outsidePeriod.rows[0].id]);
+    await client.query("INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit) VALUES($1,2,'4000',0,100)", [outsidePeriod.rows[0].id]);
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [outsidePeriod.rows[0].id]);
+    await assert.rejects(client.query('COMMIT'), error => error.code === '23514');
+    await client.query('ROLLBACK');
+
     const count = await client.query("SELECT count(*)::int AS count FROM hs_journals WHERE status='posted'");
     assert.equal(count.rows[0].count, 1);
   } finally {
