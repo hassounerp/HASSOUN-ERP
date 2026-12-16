@@ -285,7 +285,7 @@ function v9DataReview(){const issues=[];const projectNames=new Set(rows('project
 const _v9alerts=alertList;alertList=function(){const a=_v9alerts();v9DataReview().slice(0,20).forEach(x=>a.push(['warn',x]));return a};
 /* Versioned backup export keeps the existing restore-compatible data envelope. */
 const _v9backup=backup;
-backup=function(){const blob=new Blob([JSON.stringify({app:'HASSOUN ERP',version:'10.2.0',created:new Date().toISOString(),data:db(),users:jget('hs_users',[]),audit:jget('hs_audit',[])},null,2)],{type:'application/json'});download(blob,'HASSOUN_ERP_v10_2_Backup_'+new Date().toISOString().slice(0,10)+'.json');if(typeof audit==='function')audit('تصدير نسخة احتياطية v9');toast('تم تجهيز النسخة الاحتياطية v10.2')};
+backup=function(){const blob=new Blob([JSON.stringify({app:'HASSOUN ERP',version:'11.1.0',created:new Date().toISOString(),data:db(),users:jget('hs_users',[]),audit:jget('hs_audit',[])},null,2)],{type:'application/json'});download(blob,'HASSOUN_ERP_v11_1_Backup_'+new Date().toISOString().slice(0,10)+'.json');if(typeof audit==='function')audit('تصدير نسخة احتياطية v9');toast('تم تجهيز النسخة الاحتياطية v10.2')};
 
 
 /* ===== HASSOUN v10.2 — per-user module permission matrix (renderer-level) =====
@@ -390,7 +390,7 @@ const _rd104=render;render=function(){_rd104();if(SES)forcePw()};
 
 
 /* ===== HASSOUN v10.4: visual identity — login screen (same logic, new look) ===== */
-const APP_VERSION='11.0.0';
+const APP_VERSION='11.1.0';
 showLogin=function(msg){let o=document.getElementById('loginBox');if(!o){o=document.createElement('div');o.id='loginBox';document.body.appendChild(o)}
 o.removeAttribute('style');o.className='lg-wrap';
 o.innerHTML=`<div class="lg-card"><img class="lg-mark" src="assets/mark.png" alt=""><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>v${APP_VERSION}</small></div><input id="lu" placeholder="اسم المستخدم" autocomplete="username"><div class="lg-pw"><input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button type="button" id="lgEye" aria-label="إظهار كلمة المرور">👁</button></div><button class="lg-btn" id="lb">دخول</button><div class="lg-row"><a id="lgForgot" role="button" tabindex="0">نسيت كلمة المرور؟</a><span>🔒 يعمل محلياً بدون إنترنت</span></div><div id="lm"></div></div>`;
