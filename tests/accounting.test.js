@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -150,4 +150,19 @@ test('subcontractor payment requires explicit liability and cash/bank accounts',
   assert.equal(buildSubcontractorPaymentJournal({ date: '2026-02-30', amount: 10, contractor: 'مقاول', liabilityAccount: '2100', account: '1000' }).error, 'invalid_subcontractor_payment_date');
   assert.equal(buildSubcontractorPaymentJournal({ date: '2026-12-16', amount: 10, contractor: 'مقاول', liabilityAccount: '2100', account: '2100' }).error, 'invalid_subcontractor_payment_accounts');
   assert.equal(buildSubcontractorPaymentJournal({ date: '2026-12-16', amount: 10, contractor: '', liabilityAccount: '2100', account: '1000' }).error, 'invalid_subcontractor_payment_contractor');
+});
+
+test('purchase journal maps cash and credit purchases to the selected debit account', () => {
+  const cash = buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد الحديد', invoice: 'P-44', item: 'حديد تسليح', qty: 10, price: '125.50', payment: 'نقدي', purchaseAccount: '1200', account: '1000' });
+  assert.equal(cash.ok, true);
+  assert.deepEqual(cash.journal.lines, [
+    { accountCode: '1200', debit: '1255.00', credit: '0' },
+    { accountCode: '1000', debit: '0', credit: '1255.00' }
+  ]);
+  const credit = buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد الحديد', item: 'حديد', qty: 2, price: '100', payment: 'آجل', purchaseAccount: '1200' });
+  assert.equal(credit.ok, true);
+  assert.equal(credit.journal.lines[1].accountCode, '2000');
+  assert.equal(buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد', item: 'صنف', qty: 0, price: 10, payment: 'آجل', purchaseAccount: '1200' }).error, 'invalid_purchase_amount');
+  assert.equal(buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد', item: 'صنف', qty: 1, price: 10, payment: 'نقدي', purchaseAccount: '1200' }).error, 'invalid_purchase_cash_account');
+  assert.equal(buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد', item: 'صنف', qty: 1, price: 10, payment: 'آجل', purchaseAccount: '' }).error, 'invalid_purchase_debit_account');
 });
