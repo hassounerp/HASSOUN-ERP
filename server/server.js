@@ -181,6 +181,55 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
   finally { if (client) client.release(); }
 });
 
+app.post('/api/v1/migration/import', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  let client;
+  try {
+    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+    const records = req.body && req.body.records;
+    if (!Array.isArray(records) || records.length < 1 || records.length > 250) return fail(res, 400, 'invalid_batch_size');
+    for (const item of records) {
+      if (!item || !allowedCollection(item.collection)) return fail(res, 400, 'invalid_collection');
+      if (typeof item.legacyId !== 'string' || item.legacyId.length < 1 || item.legacyId.length > 200) return fail(res, 400, 'invalid_legacy_id');
+      if (!item.data || typeof item.data !== 'object' || Array.isArray(item.data)) return fail(res, 400, 'invalid_record');
+      if (Buffer.byteLength(JSON.stringify(item.data), 'utf8') > 64 * 1024) return fail(res, 413, 'record_too_large');
+    }
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    // One import transaction at a time; retries are safe because the legacy key is unique.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_legacy_import_guard'))");
+    let imported = 0, skipped = 0;
+    for (const item of records) {
+      const existing = await client.query(
+        'SELECT record_id FROM hs_legacy_record_map WHERE collection=$1 AND legacy_id=$2',
+        [item.collection, item.legacyId]
+      );
+      if (existing.rowCount) { skipped++; continue; }
+      const id = require('./legacy-import').legacyUuid(item.collection, item.legacyId);
+      const inserted = await client.query(
+        'INSERT INTO hs_records(collection,record_id,payload,created_by,updated_by) VALUES($1,$2,$3,$4,$4) ON CONFLICT(collection,record_id) DO NOTHING RETURNING record_id',
+        [item.collection,id,item.data,req.user.id]
+      );
+      if (!inserted.rowCount) throw Object.assign(new Error('legacy_record_id_collision'), { code: 'LEGACY_ID_COLLISION' });
+      await client.query(
+        'INSERT INTO hs_legacy_record_map(collection,legacy_id,record_id,imported_by) VALUES($1,$2,$3,$4)',
+        [item.collection,item.legacyId,id,req.user.id]
+      );
+      imported++;
+    }
+    await client.query(
+      'INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',
+      [req.user.id,'legacy_import',{ imported, skipped, collections: [...new Set(records.map(x => x.collection))] }]
+    );
+    await client.query('COMMIT');
+    res.json({ ok: true, imported, skipped, total: records.length });
+  } catch (e) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    if (e.code === 'LEGACY_ID_COLLISION') return fail(res, 409, 'legacy_id_collision');
+    next(e);
+  } finally { if (client) client.release(); }
+});
+
 app.get('/api/v1/users', currentSession, async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
