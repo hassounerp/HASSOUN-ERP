@@ -59,9 +59,9 @@ function createApiTransport(options) {
   const clearToken = options.clearToken;
   if (typeof getToken !== 'function' || typeof setToken !== 'function' || typeof clearToken !== 'function') throw new Error('session_store_required');
 
-  async function send(path, method, body, authenticated = true) {
+  async function send(path, method, body, authenticated = true, extraHeaders = {}) {
     const route = validateApiPath(path);
-    const headers = { Accept: 'application/json', Origin: appOrigin };
+    const headers = { Accept: 'application/json', Origin: appOrigin, ...extraHeaders };
     const token = authenticated ? await getToken() : null;
     if (authenticated && token) {
       if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) {
@@ -99,10 +99,13 @@ function createApiTransport(options) {
       await setToken(token);
       return response.body;
     },
-    async request(path, method = 'GET', body) {
+    async request(path, method = 'GET', body, requestOptions = {}) {
       const verb = String(method).toUpperCase();
       if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(verb)) throw new Error('invalid_http_method');
-      const response = await send(path, verb, body, true);
+      if (!requestOptions || typeof requestOptions !== 'object' || Array.isArray(requestOptions)) throw new Error('invalid_request_options');
+      if (requestOptions.ifMatch !== undefined && (!Number.isSafeInteger(requestOptions.ifMatch) || requestOptions.ifMatch < 1)) throw new Error('invalid_if_match');
+      const extraHeaders = requestOptions.ifMatch === undefined ? {} : { 'If-Match': String(requestOptions.ifMatch) };
+      const response = await send(path, verb, body, true, extraHeaders);
       return response.body;
     },
     async logout() {
