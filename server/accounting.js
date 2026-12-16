@@ -24,7 +24,9 @@ function validateAccount(input) {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!/^[0-9A-Za-z._-]{2,30}$/.test(code) || name.length < 2 || name.length > 160) return { ok: false, error: 'invalid_account' };
   if (!ACCOUNT_TYPES.has(input.type)) return { ok: false, error: 'invalid_account_type' };
-  return { ok: true, account: { code, name, type: input.type, parentCode: input.parentCode || null } };
+  const parentCode = input.parentCode === undefined || input.parentCode === null || input.parentCode === '' ? null : input.parentCode;
+  if (parentCode !== null && (typeof parentCode !== 'string' || !/^[0-9A-Za-z._-]{2,30}$/.test(parentCode) || parentCode === code)) return { ok: false, error: 'invalid_parent_account' };
+  return { ok: true, account: { code, name, type: input.type, parentCode } };
 }
 
 function validatePeriod(input) {
