@@ -13,7 +13,11 @@
     "test": "node tests/local-store.test.js && node tests/permissions.test.js && node tests/backup-crypt.test.js && node --no-warnings tests/sqlite-store.test.js && node tests/version-sync.test.js",
     "test:crypt": "node tests/backup-crypt.test.js",
     "test:sqlite": "node --no-warnings tests/sqlite-store.test.js",
-    "test:ui": "python tests/ui/run_all.py"
+    "test:ui": "python tests/ui/run_all.py",
+    "server": "node server/server.js",
+    "server:migrate": "node server/migrate.js",
+    "server:bootstrap": "node server/bootstrap-admin.js",
+    "test:server": "node --test tests/server-policy.test.js"
   },
   "devDependencies": {
     "electron": "22.3.27",
@@ -60,5 +64,14 @@
   },
   "optionalDependencies": {
     "sql.js": "^1.10.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "express-rate-limit": "^8.1.0",
+    "pg": "^8.16.3"
   }
 }
