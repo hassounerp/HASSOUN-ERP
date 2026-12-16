@@ -1,0 +1,41 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { can, allowedCollection } = require('../server/policy');
+
+test('unknown collections are never accessible', () => {
+  assert.equal(allowedCollection('drop_table'), false);
+  assert.equal(can({ role: 'admin' }, 'drop_table', 'r'), false);
+});
+test('admin can access all registered collections', () => {
+  const admin = { role: 'admin' };
+  assert.equal(can(admin, 'users', 'r'), true);
+  assert.equal(can(admin, 'projects', 'w'), true);
+  assert.equal(can(admin, 'projects', 'd'), true);
+});
+test('non-admin users can read normal modules but not admin-only modules', () => {
+  const viewer = { role: 'viewer', permissions: {} };
+  assert.equal(can(viewer, 'projects', 'r'), true);
+  assert.equal(can(viewer, 'users', 'r'), false);
+  assert.equal(can(viewer, 'audit', 'r'), false);
+});
+test('role write policy matches existing ERP roles', () => {
+  assert.equal(can({ role: 'accountant' }, 'clientPayments', 'w'), true);
+  assert.equal(can({ role: 'accountant' }, 'employees', 'w'), false);
+  assert.equal(can({ role: 'storekeeper' }, 'purchases', 'w'), true);
+  assert.equal(can({ role: 'storekeeper' }, 'payroll', 'w'), false);
+  assert.equal(can({ role: 'hr' }, 'attendance', 'w'), true);
+  assert.equal(can({ role: 'hr' }, 'accounts', 'w'), false);
+});
+test('per-user overrides are honored and write/delete require read', () => {
+  const user = { role: 'accountant', permissions: {
+    projects: { r: true, w: false, d: false },
+    employees: { r: false, w: true, d: true },
+    clients: { r: true, w: true, d: true }
+  }};
+  assert.equal(can(user, 'projects', 'r'), true);
+  assert.equal(can(user, 'projects', 'w'), false);
+  assert.equal(can(user, 'employees', 'w'), false);
+  assert.equal(can(user, 'employees', 'd'), false);
+  assert.equal(can(user, 'clients', 'd'), true);
+});
