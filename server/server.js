@@ -1046,15 +1046,16 @@ app.post('/api/v1/accounting/sources/cheques/:id/reverse-returned', checkOrigin,
     if (already.rowCount) { await client.query('COMMIT'); return res.json({ journal: already.rows[0], reversed: true, alreadyReversed: true }); }
     const lines = await client.query("SELECT l.account_code,l.debit::text,l.credit::text,l.memo,a.is_active FROM hs_journal_lines l JOIN hs_accounts a ON a.code=l.account_code WHERE l.journal_id=$1 ORDER BY l.line_no", [original.rows[0].id]);
     if (lines.rowCount < 2 || lines.rows.some(line => !line.is_active)) { await client.query('ROLLBACK'); return fail(res, 409, 'cheque_reversal_accounts_inactive'); }
-    const period = await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE', [record.returnDate]);
+    const built = accounting.buildReturnedChequeReversalJournal(record, lines.rows);
+    if (!built.ok) { await client.query('ROLLBACK'); return fail(res, 400, built.error); }
+    const j = built.journal;
+    const period = await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE', [j.date]);
     if (!period.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'accounting_period_missing'); }
     if (period.rows[0].is_closed) { await client.query('ROLLBACK'); return fail(res, 409, 'accounting_period_closed'); }
-    const description = ('عكس قيد شيك مرتد رقم ' + String(record.number || '').trim()).slice(0, 500);
-    const reference = ('REV-' + String(record.number || '').trim()).slice(0, 100);
-    const head = await client.query("INSERT INTO hs_journals(period_id,journal_date,description,reference,reversal_of,total,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at,reversal_of", [period.rows[0].id,record.returnDate,description,reference,original.rows[0].id,original.rows[0].total,req.user.id]);
-    for (let i=0;i<lines.rows.length;i++) {
-      const line=lines.rows[i];
-      await client.query('INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit,memo) VALUES($1,$2,$3,$4,$5,$6)', [head.rows[0].id,i+1,line.account_code,line.credit,line.debit,('عكس: '+(line.memo||'')).slice(0,250)]);
+    const head = await client.query("INSERT INTO hs_journals(period_id,journal_date,description,reference,reversal_of,total,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at,reversal_of", [period.rows[0].id,j.date,j.description,j.reference,original.rows[0].id,centsText(j.totalCents),req.user.id]);
+    for (let i=0;i<j.lines.length;i++) {
+      const line=j.lines[i];
+      await client.query('INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit,memo) VALUES($1,$2,$3,$4,$5,$6)', [head.rows[0].id,i+1,line.accountCode,centsText(line.debitCents),centsText(line.creditCents),line.memo]);
     }
     await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [head.rows[0].id]);
     await client.query("INSERT INTO hs_audit(user_id,action,collection,record_id,details) VALUES($1,'returned_cheque_reversal','cheques',$2,$3)", [req.user.id,req.params.id,{journalId:head.rows[0].id,journalNo:head.rows[0].journal_no,reversalOf:original.rows[0].id,total:original.rows[0].total}]);
