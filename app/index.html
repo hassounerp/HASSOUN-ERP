@@ -403,7 +403,7 @@ const _rd104=render;render=function(){_rd104();if(SES)forcePw()};
 
 
 /* ===== HASSOUN v10.4: visual identity — login screen (same logic, new look) ===== */
-const APP_VERSION='11.2.0';
+const APP_VERSION='11.2.1';
 showLogin=function(msg){let o=document.getElementById('loginBox');if(!o){o=document.createElement('div');o.id='loginBox';document.body.appendChild(o)}
 o.removeAttribute('style');o.className='lg-wrap';
 o.innerHTML=`<div class="lg-card"><img class="lg-mark" src="assets/mark.png" alt=""><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>v${APP_VERSION}</small></div><input id="lu" placeholder="اسم المستخدم" autocomplete="username"><div class="lg-pw"><input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button type="button" id="lgEye" aria-label="إظهار كلمة المرور">👁</button></div><button class="lg-btn" id="lb">دخول</button><div class="lg-row"><a id="lgForgot" role="button" tabindex="0">نسيت كلمة المرور؟</a><span>🔒 يعمل محلياً بدون إنترنت</span></div><div id="lm"></div></div>`;
