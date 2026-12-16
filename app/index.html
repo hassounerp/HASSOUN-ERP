@@ -807,5 +807,54 @@ saveDB=function(data){
  return _v1123SaveDB(data);
 };
 
+
+/* v11.3.0: central administrator user management */
+async function centralUsersPage(c){
+ if(AUTH_MODE!=='server'||!SERVER_USER||SERVER_USER.role!=='admin'){
+  c.innerHTML='<div class="panel" style="padding:20px"><b>إدارة المستخدمين المركزية متاحة لمدير الشركة بعد تسجيل الدخول إلى الخادم.</b></div>';return;
+ }
+ c.innerHTML='<div class="welcome"><div><h2>مستخدمو الشركة</h2><p>حسابات مركزية تعمل على كل الأجهزة المتصلة بالخادم</p></div><button class="btn" onclick="centralAddUser()">＋ مستخدم جديد</button></div><div class="panel" style="padding:18px">جارٍ تحميل المستخدمين...</div>';
+ try{
+  const data=await centralRequest('/api/v1/users','GET');
+  const usersList=Array.isArray(data.users)?data.users:[];
+  c.innerHTML='<div class="welcome"><div><h2>مستخدمو الشركة</h2><p>'+usersList.length+' حساب — إدارة مركزية وصلاحيات محفوظة على الخادم</p></div><button class="btn" onclick="centralAddUser()">＋ مستخدم جديد</button></div><div class="panel"><div class="tablewrap"><table><thead><tr><th>اسم المستخدم</th><th>الدور</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>'+usersList.map(u=>{
+   const roleNames={admin:'مدير النظام',accountant:'محاسب',storekeeper:'أمين مخزن',hr:'شؤون عاملين',viewer:'مشاهدة فقط'};
+   const state=u.is_active?'مفعّل':'موقوف';
+   return '<tr><td>'+esc(u.username)+'</td><td>'+roleNames[u.role]+'</td><td><span class="tag '+(u.is_active?'':'red')+'">'+state+'</span></td><td class="actions"><button class="btn secondary small" onclick="centralToggleUser(\''+esc(u.id)+'\','+(!u.is_active)+')">'+(u.is_active?'إيقاف':'تفعيل')+'</button> <button class="btn secondary small" onclick="centralChangeRole(\''+esc(u.id)+'\',\''+u.role+'\')">تغيير الدور</button> <button class="btn secondary small" onclick="centralResetPassword(\''+esc(u.id)+'\')">إعادة كلمة المرور</button></td></tr>';
+  }).join('')+'</tbody></table></div></div><div class="hint" style="margin-top:14px">الحسابات هنا مركزية وليست محفوظة على هذا الكمبيوتر. المستخدم الجديد يحتاج اسم مستخدم وكلمة مرور قوية، وتُطبق صلاحياته من الخادم عند كل طلب.</div>';
+ }catch(e){c.innerHTML='<div class="panel" style="padding:20px"><b>تعذر تحميل مستخدمي الشركة.</b><p>'+esc(e.message||'خطأ اتصال')+'</p><button class="btn secondary" onclick="go(\'users\')">إعادة المحاولة</button></div>'}
+}
+async function centralAddUser(){
+ if(AUTH_MODE!=='server'||!SERVER_USER||SERVER_USER.role!=='admin')return toast('هذه العملية لمدير الشركة فقط');
+ const username=(prompt('اسم المستخدم الجديد (3 أحرف على الأقل):')||'').trim();if(!username)return;
+ const role=prompt('الدور: admin / accountant / storekeeper / hr / viewer','viewer');if(!['admin','accountant','storekeeper','hr','viewer'].includes(role))return toast('الدور غير صحيح');
+ const password=prompt('كلمة مرور قوية (12 حرفاً على الأقل):')||'';if(password.length<12)return toast('كلمة المرور يجب ألا تقل عن 12 حرفاً');
+ try{await centralRequest('/api/v1/users','POST',{username,password,role,permissions:{}});toast('تم إنشاء حساب الشركة المركزي');await centralUsersPage(document.getElementById('content'))}
+ catch(e){toast(e.message==='username_exists'?'اسم المستخدم مستخدم بالفعل':e.message==='password_must_be_12_chars'?'كلمة المرور قصيرة':'تعذر إنشاء المستخدم: '+(e.message||'خطأ'))}
+}
+async function centralToggleUser(id,isActive){
+ if(!confirm(isActive?'تفعيل هذا الحساب؟':'إيقاف هذا الحساب ومنع تسجيل دخوله؟'))return;
+ try{await centralRequest('/api/v1/users/'+encodeURIComponent(id),'PATCH',{isActive});toast('تم تحديث حالة الحساب');await centralUsersPage(document.getElementById('content'))}
+ catch(e){toast(e.message==='last_active_admin'?'لا يمكن إيقاف آخر مدير نشط':'تعذر تحديث الحساب: '+(e.message||''))}
+}
+async function centralChangeRole(id,currentRole){
+ const role=prompt('الدور الجديد: admin / accountant / storekeeper / hr / viewer',currentRole);if(!role||role===currentRole)return;
+ if(!['admin','accountant','storekeeper','hr','viewer'].includes(role))return toast('الدور غير صحيح');
+ if(!confirm('تأكيد تغيير دور المستخدم؟'))return;
+ try{await centralRequest('/api/v1/users/'+encodeURIComponent(id),'PATCH',{role});toast('تم تحديث الدور');await centralUsersPage(document.getElementById('content'))}
+ catch(e){toast(e.message==='last_active_admin'?'يجب وجود مدير نشط آخر':'تعذر تغيير الدور: '+(e.message||''))}
+}
+async function centralResetPassword(id){
+ const password=prompt('كلمة المرور الجديدة (12 حرفاً على الأقل):')||'';if(password.length<12)return toast('كلمة المرور قصيرة');
+ if(!confirm('سيتم إلغاء جلسات المستخدم الحالية. متابعة؟'))return;
+ try{await centralRequest('/api/v1/users/'+encodeURIComponent(id)+'/password','POST',{password});toast('تم تغيير كلمة المرور وإلغاء الجلسات السابقة')}
+ catch(e){toast('تعذر تغيير كلمة المرور: '+(e.message||''))}
+}
+const _v113Render=render;
+render=function(){
+ _v113Render();
+ if(active==='users'&&AUTH_MODE==='server')centralUsersPage(document.getElementById('content'));
+};
+
 navBuild();render();
 </script></body></html>
