@@ -92,7 +92,7 @@ ipcMain.handle('hs-api-request', async (e, request) => {
   if (!trustedRenderer(e)) return { ok: false, error: 'untrusted_sender' };
   try {
     if (!request || typeof request !== 'object') return { ok: false, error: 'invalid_request' };
-    const data = await createConfiguredApi().request(request.path, request.method || 'GET', request.body);
+    const data = await createConfiguredApi().request(request.path, request.method || 'GET', request.body, { ifMatch: request.ifMatch });
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: error && typeof error.message === 'string' ? error.message : 'api_connection_failed', status: error && error.status || 0 };
