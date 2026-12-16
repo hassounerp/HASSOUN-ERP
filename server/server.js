@@ -485,6 +485,72 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
   finally{if(client)client.release()}
 });
 
+
+app.get('/api/v1/accounting/reports/trial-balance', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const asOf=req.query.asOf;
+    if(!accounting.validDate(asOf))return fail(res,400,'invalid_as_of_date');
+    const q=await pool.query(`
+      SELECT a.code,a.name,a.account_type,
+        COALESCE(SUM(l.debit) FILTER (WHERE j.journal_date <= $1),0)::numeric(18,2)::text AS debit_total,
+        COALESCE(SUM(l.credit) FILTER (WHERE j.journal_date <= $1),0)::numeric(18,2)::text AS credit_total,
+        GREATEST(COALESCE(SUM(l.debit-l.credit) FILTER (WHERE j.journal_date <= $1),0),0)::numeric(18,2)::text AS debit_balance,
+        GREATEST(COALESCE(SUM(l.credit-l.debit) FILTER (WHERE j.journal_date <= $1),0),0)::numeric(18,2)::text AS credit_balance
+      FROM hs_accounts a
+      LEFT JOIN hs_journal_lines l ON l.account_code=a.code
+      LEFT JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted'
+      GROUP BY a.code ORDER BY a.code
+    `,[asOf]);
+    const totals=q.rows.reduce((t,row)=>({debit:t.debit+Number(row.debit_balance),credit:t.credit+Number(row.credit_balance)}),{debit:0,credit:0});
+    res.json({asOf,accounts:q.rows,totals:{debit:totals.debit.toFixed(2),credit:totals.credit.toFixed(2),balanced:Math.abs(totals.debit-totals.credit)<0.005}});
+  } catch(e){next(e)}
+});
+app.get('/api/v1/accounting/reports/income-statement', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const {from,to}=req.query;
+    if(!accounting.validDate(from)||!accounting.validDate(to)||from>to)return fail(res,400,'invalid_date_range');
+    const q=await pool.query(`
+      SELECT a.code,a.name,a.account_type,
+        COALESCE(SUM(l.credit-l.debit),0)::numeric(18,2)::text AS net_amount
+      FROM hs_accounts a
+      JOIN hs_journal_lines l ON l.account_code=a.code
+      JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted'
+      WHERE a.account_type IN ('revenue','expense') AND j.journal_date BETWEEN $1 AND $2
+      GROUP BY a.code ORDER BY a.account_type,a.code
+    `,[from,to]);
+    const revenue=q.rows.filter(x=>x.account_type==='revenue').reduce((s,x)=>s+Number(x.net_amount),0);
+    const expenses=q.rows.filter(x=>x.account_type==='expense').reduce((s,x)=>s-Number(x.net_amount),0);
+    res.json({from,to,lines:q.rows,revenue:revenue.toFixed(2),expenses:expenses.toFixed(2),netIncome:(revenue-expenses).toFixed(2)});
+  } catch(e){next(e)}
+});
+app.get('/api/v1/accounting/reports/general-ledger/:code', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const {from,to}=req.query, code=req.params.code;
+    if(!/^[0-9A-Za-z._-]{2,30}$/.test(code)||!accounting.validDate(from)||!accounting.validDate(to)||from>to)return fail(res,400,'invalid_ledger_query');
+    const account=await pool.query('SELECT code,name,account_type FROM hs_accounts WHERE code=$1',[code]);
+    if(!account.rowCount)return fail(res,404,'account_not_found');
+    const opening=await pool.query(`
+      SELECT COALESCE(SUM(l.debit),0)::numeric(18,2)::text AS debit,
+             COALESCE(SUM(l.credit),0)::numeric(18,2)::text AS credit
+      FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+      WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date<$2
+    `,[code,from]);
+    const lines=await pool.query(`
+      SELECT j.journal_no,j.journal_date,j.description,j.reference,l.debit::text,l.credit::text,l.memo
+      FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+      WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
+      ORDER BY j.journal_date,j.journal_no,l.line_no LIMIT 1000
+    `,[code,from,to]);
+    const openingNet=Number(opening.rows[0].debit)-Number(opening.rows[0].credit);
+    let running=openingNet;
+    const entries=lines.rows.map(line=>{running+=Number(line.debit)-Number(line.credit);return {...line,runningBalance:running.toFixed(2)}});
+    res.json({account:account.rows[0],from,to,openingBalance:openingNet.toFixed(2),entries,closingBalance:running.toFixed(2),truncated:lines.rowCount===1000});
+  } catch(e){next(e)}
+});
+
 app.get('/api/v1/audit', currentSession, async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
