@@ -109,4 +109,19 @@ function validateJournal(input) {
   return { ok: true, journal: { date, description, reference: typeof input.reference === 'string' ? input.reference.trim().slice(0, 100) : '', lines, totalCents: debit } };
 }
 
-module.exports = { ACCOUNT_TYPES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validatePeriod, validateJournal, summarizeBalanceSheet };
+
+function validateAccountUpdate(input, current) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || !current || typeof current.code !== 'string') return { ok: false, error: 'invalid_account_update' };
+  const hasName = Object.prototype.hasOwnProperty.call(input, 'name');
+  const hasParent = Object.prototype.hasOwnProperty.call(input, 'parentCode');
+  const hasActive = Object.prototype.hasOwnProperty.call(input, 'isActive');
+  if (!hasName && !hasParent && !hasActive) return { ok: false, error: 'empty_account_update' };
+  const name = hasName ? (typeof input.name === 'string' ? input.name.trim() : '') : current.name;
+  if (name.length < 2 || name.length > 160) return { ok: false, error: 'invalid_account' };
+  const parentCode = hasParent ? (input.parentCode === null || input.parentCode === '' ? null : input.parentCode) : (current.parent_code || null);
+  if (parentCode !== null && (typeof parentCode !== 'string' || !/^[0-9A-Za-z._-]{2,30}$/.test(parentCode) || parentCode === current.code)) return { ok: false, error: 'invalid_parent_account' };
+  if (hasActive && typeof input.isActive !== 'boolean') return { ok: false, error: 'invalid_account_active' };
+  return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
+}
+
+module.exports = { ACCOUNT_TYPES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, summarizeBalanceSheet };
