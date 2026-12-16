@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.2.3",
-  "description": "HASSOUN ERP 11.2.3 - central-session read-only safety",
+  "version": "11.2.4",
+  "description": "HASSOUN ERP 11.2.4 - central session local-data isolation",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
