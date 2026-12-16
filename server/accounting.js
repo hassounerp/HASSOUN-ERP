@@ -72,7 +72,8 @@ function validateJournal(input) {
     debit += dr;
     credit += cr;
     if (!Number.isSafeInteger(debit) || !Number.isSafeInteger(credit)) return { ok: false, error: 'journal_amount_overflow' };
-    const memo = line.memo === undefined ? '' : String(line.memo).trim();
+    if (line.memo !== undefined && typeof line.memo !== 'string') return { ok: false, error: 'invalid_journal_line' };
+    const memo = line.memo === undefined ? '' : line.memo.trim();
     if (memo.length > 250) return { ok: false, error: 'invalid_journal_line' };
     lines.push({ accountCode: line.accountCode, debitCents: dr, creditCents: cr, memo });
   }
