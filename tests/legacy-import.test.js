@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { legacyUuid, buildLegacyBatches } = require('../server/legacy-import');
+const { legacyUuid, buildLegacyBatches, verifyLegacyBatches } = require('../server/legacy-import');
 
 test('legacy IDs are deterministic UUIDs for the same collection and source key', () => {
   const a = legacyUuid('clients', 'snapshot-2026-12:clients:0');
@@ -46,4 +46,21 @@ test('legacy batches stay below the HTTP body limit and split on bytes', () => {
 });
 test('legacy preparation rejects a single record larger than the API limit', () => {
   assert.throws(() => buildLegacyBatches({ clients: [{ note: 'x'.repeat(65 * 1024) }] }, 'snapshot-large'), RangeError);
+});
+
+test('prepared batches verify against their manifest', () => {
+  const prepared = buildLegacyBatches({ clients: [{ name: 'A' }], projects: [] }, 'snapshot-verify', 250, 12000);
+  const manifest = {
+    snapshotId: prepared.snapshotId,
+    totalRecords: prepared.total,
+    batchCount: prepared.batches.length,
+    countsByCollection: prepared.counts
+  };
+  assert.equal(verifyLegacyBatches(manifest, prepared.batches, 12000).ok, true);
+});
+test('batch verification rejects duplicates and manifest count drift', () => {
+  const prepared = buildLegacyBatches({ clients: [{ name: 'A' }] }, 'snapshot-check');
+  const manifest = { snapshotId: prepared.snapshotId, totalRecords: 1, batchCount: 1, countsByCollection: prepared.counts };
+  assert.throws(() => verifyLegacyBatches(manifest, [[...prepared.batches[0], ...prepared.batches[0]]]), /duplicate_legacy_key/);
+  assert.throws(() => verifyLegacyBatches({ ...manifest, totalRecords: 2 }, prepared.batches), /manifest_total_mismatch/);
 });
