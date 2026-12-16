@@ -488,7 +488,7 @@ app.get('/api/v1/accounting/journals', currentSession, async (req, res, next) =>
     if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
     const limit=parseLimit(req.query.limit,100,500);
     const q=await pool.query(`
-      SELECT j.id,j.journal_no,j.journal_date,j.description,j.reference,j.status,j.reversal_of,j.total::text,j.created_at,p.name AS period_name
+      SELECT j.id,j.journal_no,j.journal_date,j.description,j.reference,j.status,j.reversal_of,j.total::text,j.source_module,j.source_record_id,j.created_at,p.name AS period_name
       FROM hs_journals j JOIN hs_accounting_periods p ON p.id=j.period_id
       ORDER BY j.journal_no DESC LIMIT $1
     `,[limit]);
@@ -499,7 +499,7 @@ app.get('/api/v1/accounting/journals/:id', currentSession, async (req, res, next
   try {
     if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
     if (!isUuid(req.params.id)) return fail(res, 400, 'invalid_id');
-    const head=await pool.query('SELECT id,journal_no,journal_date,description,reference,status,reversal_of,total::text,created_at FROM hs_journals WHERE id=$1',[req.params.id]);
+    const head=await pool.query('SELECT id,journal_no,journal_date,description,reference,status,reversal_of,total::text,source_module,source_record_id,created_at FROM hs_journals WHERE id=$1',[req.params.id]);
     if(!head.rowCount)return fail(res,404,'journal_not_found');
     const lines=await pool.query('SELECT l.line_no,l.account_code,a.name AS account_name,l.debit::text,l.credit::text,l.memo FROM hs_journal_lines l JOIN hs_accounts a ON a.code=l.account_code WHERE l.journal_id=$1 ORDER BY l.line_no',[req.params.id]);
     res.json({journal:{...head.rows[0],lines:lines.rows}});
