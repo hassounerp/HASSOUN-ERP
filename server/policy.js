@@ -3,7 +3,7 @@
 const ADMIN_ONLY = new Set(['users', 'audit', 'settings', 'backup']);
 const ROLE_WRITE = {
   admin: ['*'],
-  accountant: ['clients','projects','projectItems','clientPayments','expenses','subcontracts','subPayments','supplierPayments','transfers','cheques','payroll','accounts'],
+  accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts'],
   storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves'],
   hr: ['craftsmen','labor','employees','attendance','payroll'],
   viewer: []
@@ -11,7 +11,7 @@ const ROLE_WRITE = {
 const COLLECTIONS = new Set([
   'clients','projects','projectItems','clientPayments','suppliers','items','purchases','issues',
   'craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments',
-  'cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations',
+  'cheques','equipment','equipmentMoves','supplierPayments','clientCertificates','subcontractCertificates','accounts','transfers','quotations',
   'boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance'
 ]);
 
