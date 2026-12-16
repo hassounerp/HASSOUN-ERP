@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, validDate, validateAccount, validatePeriod, validateJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, validDate, validateAccount, validatePeriod, validateJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -11,6 +11,13 @@ test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('-1.00'), null);
   assert.equal(toCents('1e3'), null);
   assert.equal(toCents('90071992547410.00'), null);
+});
+
+test('report money arithmetic preserves large signed amounts exactly', () => {
+  assert.equal(formatBigCents(toBigCents('1234567890123456.78')), '1234567890123456.78');
+  assert.equal(formatBigCents(toBigCents('-987654321.09')), '-987654321.09');
+  assert.equal(formatBigCents(toBigCents('0.01') + toBigCents('0.02')), '0.03');
+  assert.equal(toBigCents('1.234'), null);
 });
 
 test('dates reject impossible calendar values', () => {
