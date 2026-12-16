@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: node --check server/server.js && node --check server/migrate.js && node --check server/bootstrap-admin.js
       - run: npm test
       - run: npm run test:server
   windows-build:
