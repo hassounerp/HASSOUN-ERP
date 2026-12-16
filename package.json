@@ -10,7 +10,7 @@
     "dist": "electron-builder --win --publish never",
     "test:store": "node tests/local-store.test.js",
     "test:permissions": "node tests/permissions.test.js",
-    "test": "node tests/local-store.test.js && node tests/permissions.test.js && node tests/backup-crypt.test.js && node --no-warnings tests/sqlite-store.test.js && node tests/version-sync.test.js && node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js && node --test tests/ui-syntax.test.js",
+    "test": "node tests/local-store.test.js && node tests/permissions.test.js && node tests/backup-crypt.test.js && node --no-warnings tests/sqlite-store.test.js && node tests/version-sync.test.js && node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js && node --test tests/ui-syntax.test.js && node --test tests/accounting.test.js",
     "test:crypt": "node tests/backup-crypt.test.js",
     "test:sqlite": "node --no-warnings tests/sqlite-store.test.js",
     "test:ui": "python tests/ui/run_all.py",
@@ -19,7 +19,7 @@
     "server:bootstrap": "node server/bootstrap-admin.js",
     "migration:prepare": "node scripts/prepare-legacy-import.js",
     "migration:verify": "node scripts/verify-legacy-import.js",
-    "test:server": "node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js"
+    "test:server": "node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js tests/accounting.test.js"
   },
   "devDependencies": {
     "electron": "45.7.0",
