@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -137,4 +137,17 @@ test('supplier payment debits supplier liabilities and credits an explicit activ
   assert.equal(buildSupplierPaymentJournal({ date: '2026-02-30', amount: 10, supplier: 'مورد', account: '1000' }).error, 'invalid_supplier_payment_date');
   assert.equal(buildSupplierPaymentJournal({ date: '2026-12-16', amount: 10, supplier: 'مورد', account: '2000' }).error, 'invalid_supplier_payment_cash_account');
   assert.equal(buildSupplierPaymentJournal({ date: '2026-12-16', amount: 10, supplier: '', account: '1000' }).error, 'invalid_supplier_payment_supplier');
+});
+
+test('subcontractor payment requires explicit liability and cash/bank accounts', () => {
+  const result = buildSubcontractorPaymentJournal({ date: '2026-12-16', amount: '900.50', contractor: 'مقاولات الشرق', project: 'مبنى الإدارة', liabilityAccount: '2100', account: '1010' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '2100', debit: '900.50', credit: '0' },
+    { accountCode: '1010', debit: '0', credit: '900.50' }
+  ]);
+  assert.equal(buildSubcontractorPaymentJournal({ date: '2026-12-16', amount: 0, contractor: 'مقاول', liabilityAccount: '2100', account: '1000' }).error, 'invalid_subcontractor_payment_amount');
+  assert.equal(buildSubcontractorPaymentJournal({ date: '2026-02-30', amount: 10, contractor: 'مقاول', liabilityAccount: '2100', account: '1000' }).error, 'invalid_subcontractor_payment_date');
+  assert.equal(buildSubcontractorPaymentJournal({ date: '2026-12-16', amount: 10, contractor: 'مقاول', liabilityAccount: '2100', account: '2100' }).error, 'invalid_subcontractor_payment_accounts');
+  assert.equal(buildSubcontractorPaymentJournal({ date: '2026-12-16', amount: 10, contractor: '', liabilityAccount: '2100', account: '1000' }).error, 'invalid_subcontractor_payment_contractor');
 });
