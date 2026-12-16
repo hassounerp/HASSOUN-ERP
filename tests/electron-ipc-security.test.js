@@ -30,6 +30,17 @@ test('Windows application package includes every required root storage module', 
 });
 
 
+test('central login is explicit, restores the server session and never silently falls back to local auth', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  assert.match(html, /apiLogin\(\{username,password\}\)/);
+  assert.match(html, /apiRequest\(\{path:'\/api\/v1\/auth\/me',method:'GET'\}\)/);
+  assert.match(html, /localStorage\.setItem\('hs_auth_mode','server'\)/);
+  assert.match(html, /localStorage\.removeItem\('hs_auth_mode'\)/);
+  assert.match(html, /تعذر الاتصال بالخادم المركزي/);
+  assert.match(html, /دخول إلى حساب الشركة/);
+  assert.match(html, /if\(SERVER_USER\).*id==='users'/s);
+});
+
 test('server configuration is exposed in settings without claiming sync is active', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
   assert.ok(html.includes('apiServerUrl'));
