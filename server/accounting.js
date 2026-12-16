@@ -282,6 +282,27 @@ function buildChequeSettlementJournal(record) {
   return { ok: true, journal: { date: record.settlementDate, description: description.slice(0, 500), reference: number.slice(0, 100), lines }, expectedTypes: record.direction === 'وارد' ? { debit: 'asset', credit: 'asset' } : { debit: 'liability', credit: 'asset' } };
 }
 
+function buildReturnedChequeReversalJournal(record, originalLines) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_cheque' };
+  if (record.status !== 'مرتد') return { ok: false, error: 'cheque_not_returned' };
+  if (!validDate(record.returnDate)) return { ok: false, error: 'invalid_cheque_return_date' };
+  const number = typeof record.number === 'string' ? record.number.trim() : '';
+  if (!number || number.length > 80) return { ok: false, error: 'invalid_cheque_identity' };
+  if (!Array.isArray(originalLines) || originalLines.length < 2 || originalLines.length > 200) return { ok: false, error: 'cheque_settlement_journal_missing' };
+  const lines = [];
+  for (const line of originalLines) {
+    if (!line || typeof line.account_code !== 'string') return { ok: false, error: 'invalid_cheque_original_line' };
+    const debit = toCents(line.debit);
+    const credit = toCents(line.credit);
+    if (debit === null || credit === null || (debit > 0) === (credit > 0)) return { ok: false, error: 'invalid_cheque_original_line' };
+    lines.push({ accountCode: line.account_code, debit: credit === 0 ? '0' : String(Math.floor(credit / 100)) + '.' + String(credit % 100).padStart(2, '0'), credit: debit === 0 ? '0' : String(Math.floor(debit / 100)) + '.' + String(debit % 100).padStart(2, '0'), memo: ('عكس: ' + String(line.memo || '')).slice(0, 250) });
+  }
+  const journal = { date: record.returnDate, description: ('عكس قيد شيك مرتد رقم ' + number).slice(0, 500), reference: ('REV-' + number).slice(0, 100), lines };
+  const checked = validateJournal(journal);
+  if (!checked.ok) return { ok: false, error: checked.error };
+  return { ok: true, journal: checked.journal };
+}
+
 function validateAccountUpdate(input, current) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || !current || typeof current.code !== 'string') return { ok: false, error: 'invalid_account_update' };
   const hasName = Object.prototype.hasOwnProperty.call(input, 'name');
@@ -296,4 +317,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal, summarizeBalanceSheet };
