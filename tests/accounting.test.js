@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -111,4 +111,16 @@ test('client receipt posting requires a positive amount, valid date, and explici
   assert.equal(buildClientReceiptJournal({ date: '2026-02-30', amount: 10, account: '1000' }).error, 'invalid_client_receipt_date');
   assert.equal(buildClientReceiptJournal({ date: '2026-12-16', amount: 10, account: '1100' }).error, 'invalid_client_receipt_cash_account');
   assert.equal(buildClientReceiptJournal({ date: '2026-12-16', amount: 10 }).error, 'invalid_client_receipt_cash_account');
+});
+
+test('expense posting requires explicit expense and cash/bank accounts and balances the journal', () => {
+  const result = buildExpenseJournal({ date: '2026-12-16', amount: '250.75', expenseAccount: '6000', account: '1000', category: 'إيجار' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '6000', debit: '250.75', credit: '0' },
+    { accountCode: '1000', debit: '0', credit: '250.75' }
+  ]);
+  assert.equal(buildExpenseJournal({ date: '2026-12-16', amount: 0, expenseAccount: '6000', account: '1000' }).error, 'invalid_expense_amount');
+  assert.equal(buildExpenseJournal({ date: '2026-02-30', amount: 10, expenseAccount: '6000', account: '1000' }).error, 'invalid_expense_date');
+  assert.equal(buildExpenseJournal({ date: '2026-12-16', amount: 10, expenseAccount: '6000', account: '6000' }).error, 'invalid_expense_accounts');
 });
