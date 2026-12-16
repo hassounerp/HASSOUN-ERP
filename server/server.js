@@ -400,6 +400,43 @@ app.post('/api/v1/accounting/accounts', checkOrigin, writeLimiter, currentSessio
   }
 });
 
+
+app.patch('/api/v1/accounting/accounts/:code', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
+  if (!/^[0-9A-Za-z._-]{2,30}$/.test(req.params.code)) return fail(res, 400, 'invalid_account_code');
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const found = await client.query('SELECT code,name,account_type,parent_code,is_active FROM hs_accounts WHERE code=$1 FOR UPDATE', [req.params.code]);
+    if (!found.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'account_not_found'); }
+    const checked = accounting.validateAccountUpdate(req.body, found.rows[0]);
+    if (!checked.ok) { await client.query('ROLLBACK'); return fail(res, 400, checked.error); }
+    const nextAccount = checked.account;
+    if (nextAccount.parentCode) {
+      const parent = await client.query('SELECT code,account_type,is_active FROM hs_accounts WHERE code=$1', [nextAccount.parentCode]);
+      if (!parent.rowCount || !parent.rows[0].is_active) { await client.query('ROLLBACK'); return fail(res, 400, 'parent_account_not_found_or_inactive'); }
+      if (parent.rows[0].account_type !== found.rows[0].account_type) { await client.query('ROLLBACK'); return fail(res, 400, 'parent_account_type_mismatch'); }
+      const cycle = await client.query('WITH RECURSIVE ancestors(code,parent_code) AS (SELECT code,parent_code FROM hs_accounts WHERE code=$1 UNION ALL SELECT a.code,a.parent_code FROM hs_accounts a JOIN ancestors x ON a.code=x.parent_code) SELECT 1 FROM ancestors WHERE code=$2 LIMIT 1', [nextAccount.parentCode, req.params.code]);
+      if (cycle.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'account_hierarchy_cycle'); }
+    }
+    if (!nextAccount.isActive && found.rows[0].is_active) {
+      const used = await client.query('SELECT 1 FROM hs_journal_lines WHERE account_code=$1 LIMIT 1', [req.params.code]);
+      if (used.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'account_has_journal_history'); }
+      const children = await client.query('SELECT 1 FROM hs_accounts WHERE parent_code=$1 AND is_active=true LIMIT 1', [req.params.code]);
+      if (children.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'account_has_active_children'); }
+    }
+    const updated = await client.query('UPDATE hs_accounts SET name=$2,parent_code=$3,is_active=$4 WHERE code=$1 RETURNING code,name,account_type,parent_code,is_active', [req.params.code,nextAccount.name,nextAccount.parentCode,nextAccount.isActive]);
+    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'account_update',{ code:req.params.code, name:nextAccount.name, parentCode:nextAccount.parentCode, isActive:nextAccount.isActive }]);
+    await client.query('COMMIT');
+    res.json({ account: updated.rows[0] });
+  } catch (e) {
+    if (client) try { await client.query('ROLLBACK'); } catch (_) {}
+    if (e.code === '23503') return fail(res, 400, 'parent_account_not_found');
+    next(e);
+  } finally { if (client) client.release(); }
+});
+
 app.get('/api/v1/accounting/periods', currentSession, async (req, res, next) => {
   try {
     if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
