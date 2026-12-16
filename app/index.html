@@ -118,7 +118,7 @@ async function postTransfer(i){
  }
 }
 async function postPurchase(i){
- if(AUTH_MODE!=='server'||!can('purchases','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
+ if(AUTH_MODE!=='server'||!can('purchases','w')||!can('accounts','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
  const row=rows('purchases')[i];
  if(!row||!row._syncId)return toast('تعذر تحديد فاتورة المشتريات على الخادم');
  const credit=row.payment==='آجل'?'حساب الموردين 2000':'حساب الخزينة/البنك المحدد';
