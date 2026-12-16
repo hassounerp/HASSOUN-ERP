@@ -82,3 +82,18 @@ test('API transport rejects unsafe methods and paths before making a request', a
   await assert.rejects(api.request('/api/v1/../../secret'), /invalid_api_path/);
   assert.equal(count, 0);
 });
+
+
+test('API transport forwards a validated If-Match version for optimistic concurrency', async () => {
+  const calls = [];
+  const api = createApiTransport({
+    baseUrl: 'https://api.example.com', appOrigin: 'https://desktop.example.com',
+    fetchImpl: async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, headers: {}, json: async () => ({ record: { version: 3 } }) }; },
+    getToken: async () => 'D'.repeat(43), setToken: async () => {}, clearToken: async () => {}
+  });
+  await api.request('/api/v1/records/clients', 'POST', { id: '00000000-0000-4000-8000-000000000001', data: { name: 'Test' } }, { ifMatch: 2 });
+  assert.equal(calls[0].init.headers['If-Match'], '2');
+  await assert.rejects(api.request('/api/v1/records/clients', 'POST', {}, { ifMatch: 0 }), /invalid_if_match/);
+  await assert.rejects(api.request('/api/v1/records/clients', 'POST', {}, { ifMatch: '2' }), /invalid_if_match/);
+  assert.equal(calls.length, 1, 'invalid versions must be rejected before network access');
+});
