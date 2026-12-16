@@ -14,7 +14,7 @@ function toCents(value) {
 
 function toBigCents(value) {
   const raw = String(value).trim();
-  const match = /^(-?)(?:0|[1-9]\\d{0,15})(?:\\.(\\d{1,2}))?$/.exec(raw);
+  const match = /^(-?)(?:0|[1-9]\d{0,15})(?:\.(\d{1,2}))?$/.exec(raw);
   if (!match) return null;
   const unsigned = raw.replace(/^-/, '');
   const [whole, fraction = ''] = unsigned.split('.');
