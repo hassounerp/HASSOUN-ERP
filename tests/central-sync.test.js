@@ -64,32 +64,20 @@ test('updates with If-Match and replaces cached version', async () => {
   let requestOptions;
   const sync = createCentralSync({
     collections: ['clients'],
-    request: async (path) => ({ records: [{ id: id1, data: { name: 'A' }, version: 4, cursor: 8 }], nextCursor: 8 })
+    request: async (path, method, body, opts) => {
+      if (method === 'GET') return {
+        records: [{ id: id1, data: { name: 'A' }, version: 4, cursor: 8 }],
+        nextCursor: 8
+      };
+      requestOptions = opts;
+      return { record: { id: id1, data: body.data, version: 5 } };
+    }
   });
   await sync.pullCollection('clients');
-  sync.update = undefined;
-  const mutable = createCentralSync({
-    collections: ['clients'],
-    request: async (path, method, body, opts) => {
-      requestOptions = opts;
-      return { record: { id: id1, data: body.data, version: 5 } };
-    }
-  });
-  // Seed the second instance with a real pull so it has a known server version.
-  const seeded = createCentralSync({
-    collections: ['clients'],
-    request: async (path, method, body, opts) => {
-      if (method === 'GET') return { records: [{ id: id1, data: { name: 'A' }, version: 4, cursor: 8 }], nextCursor: 8 };
-      requestOptions = opts;
-      return { record: { id: id1, data: body.data, version: 5 } };
-    }
-  });
-  await seeded.pullCollection('clients');
-  await seeded.update('clients', id1, { name: 'B' });
+  await sync.update('clients', id1, { name: 'B' });
   assert.deepEqual(requestOptions, { ifMatch: 4 });
-  assert.equal(seeded.metadata('clients', id1).version, 5);
-  assert.equal(seeded.snapshot().clients[0].name, 'B');
-  assert.ok(mutable);
+  assert.equal(sync.metadata('clients', id1).version, 5);
+  assert.equal(sync.snapshot().clients[0].name, 'B');
 });
 
 test('reports version conflicts without overwriting the cached record', async () => {
