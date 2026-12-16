@@ -1,0 +1,54 @@
+name: HASSOUN ERP Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hassoun_erp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hassoun_erp_test
+      PGSSL: disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: node --check main.js && node --check preload.js && node --check server/server.js && node --check server/accounting.js && node --check server/validation.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js && node --check scripts/verify-legacy-import.js
+      - run: npm test
+      - run: npm run test:server
+      - run: npm run server:migrate
+      - run: npm run test:db
+
+  publish-windows:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - name: Build and publish Windows installers
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
