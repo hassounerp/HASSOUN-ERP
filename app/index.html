@@ -90,7 +90,7 @@ function openModal(id,i=null){let m=modules.find(x=>x.id===id),r=i===null?{}:row
 function closeModal(){document.getElementById('overlay').classList.remove('show');editing=null}
 document.getElementById('recordForm').onsubmit=async e=>{e.preventDefault();if(!editing)return;const current=editing;const m=modules.find(x=>x.id===current.id);if(!m)return;const fd=new FormData(e.target),record={};m.fields.forEach(f=>{const v=fd.get(f[0]);record[f[0]]=f[2]==='number'?(v===''?'':Number(v)):v});if(AUTH_MODE==='server'){if(!centralSyncClient||!can(current.id,'w'))return toast('لا توجد صلاحية أو اتصال مركزي');const old=current.i===null?null:rows(current.id)[current.i];try{if(current.i===null)await centralSyncClient.create(current.id,record);else{if(!old||!old._syncId)throw new Error('record_sync_identity_missing');await centralSyncClient.update(current.id,old._syncId,record)}centralSnapshot=centralSyncClient.snapshot();closeModal();render();toast('تم حفظ السجل على خادم الشركة')}catch(error){if(error&&error.code==='version_conflict'){try{await centralSyncClient.pullCollection(current.id);centralSnapshot=centralSyncClient.snapshot()}catch(_){}closeModal();render();toast('السجل اتغير من مستخدم آخر؛ راجع البيانات وأعد التعديل')}else toast(error&&error.status===403?'ليس لديك صلاحية الحفظ على الخادم':'تعذر الحفظ المركزي؛ لم يتم تغيير البيانات')}return}const d=db();d[current.id]=d[current.id]||[];if(current.i===null)d[current.id].push(record);else d[current.id][current.i]=record;saveDB(d);closeModal();render();toast('تم حفظ البيانات بنجاح')};
 async function postClientReceipt(i){
- if(AUTH_MODE!=='server'||!centralSyncClient||!can('clientPayments','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
+ if(AUTH_MODE!=='server'||!centralSyncClient||!can('clientPayments','w')||!can('accounts','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
  const row=rows('clientPayments')[i];
  if(!row||!row._syncId)return toast('تعذر تحديد سند القبض على الخادم');
  if(!confirm('سيتم ترحيل سند القبض إلى دفتر الأستاذ: مدين حساب الخزينة/البنك ودائن حساب العملاء 1100. هل تريد المتابعة؟'))return;
@@ -133,7 +133,7 @@ async function postPurchase(i){
  }
 }
 async function postSubcontractorPayment(i){
- if(AUTH_MODE!=='server'||!can('subPayments','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
+ if(AUTH_MODE!=='server'||!can('subPayments','w')||!can('accounts','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
  const row=rows('subPayments')[i];
  if(!row||!row._syncId)return toast('تعذر تحديد مستحق مقاول الباطن على الخادم');
  if(!confirm('سيتم ترحيل المستحق: مدين حساب الالتزام المحدد ودائن حساب الخزينة/البنك. تأكد أن المستحق سبق إثباته محاسبيًا. هل تريد المتابعة؟'))return;
@@ -147,7 +147,7 @@ async function postSubcontractorPayment(i){
  }
 }
 async function postSupplierPayment(i){
- if(AUTH_MODE!=='server'||!can('supplierPayments','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
+ if(AUTH_MODE!=='server'||!can('supplierPayments','w')||!can('accounts','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
  const row=rows('supplierPayments')[i];
  if(!row||!row._syncId)return toast('تعذر تحديد سند صرف المورد على الخادم');
  if(!confirm('سيتم ترحيل سداد المورد: مدين الموردين 2000 ودائن حساب الخزينة/البنك المحدد. هل تريد المتابعة؟'))return;
@@ -161,7 +161,7 @@ async function postSupplierPayment(i){
  }
 }
 async function postExpense(i){
- if(AUTH_MODE!=='server'||!centralSyncClient||!can('expenses','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
+ if(AUTH_MODE!=='server'||!centralSyncClient||!can('expenses','w')||!can('accounts','w'))return toast('لا توجد صلاحية للترحيل المحاسبي');
  const row=rows('expenses')[i];
  if(!row||!row._syncId)return toast('تعذر تحديد سند الصرف على الخادم');
  if(!confirm('سيتم ترحيل المصروف: مدين حساب المصروف المحدد ودائن حساب الخزينة/البنك. هل تريد المتابعة؟'))return;
