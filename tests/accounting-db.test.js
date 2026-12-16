@@ -28,8 +28,15 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
     assert.ok(nextPeriod.rows[0].id);
 
     // A business source may create at most one journal, even when retried concurrently/by a client.
-    await client.query('BEGIN');
     const sourceId = '11111111-1111-4111-8111-111111111111';
+    await assert.rejects(
+      client.query(
+        "INSERT INTO hs_journals(period_id,journal_date,description,total,source_module) VALUES($1,'2026-03-01','Incomplete source identity','10.00','client_payments')",
+        [period.rows[0].id]
+      ),
+      error => error.code === '23514'
+    );
+    await client.query('BEGIN');
     await client.query(
       "INSERT INTO hs_journals(period_id,journal_date,description,total,source_module,source_record_id) VALUES($1,'2026-03-01','Source idempotency test','10.00','client_payments',$2)",
       [period.rows[0].id, sourceId]
@@ -40,13 +47,6 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
         [period.rows[0].id, sourceId]
       ),
       error => error.code === '23505'
-    );
-    await assert.rejects(
-      client.query(
-        "INSERT INTO hs_journals(period_id,journal_date,description,total,source_module) VALUES($1,'2026-03-01','Incomplete source identity','10.00','client_payments')",
-        [period.rows[0].id]
-      ),
-      error => error.code === '23514'
     );
     await client.query('ROLLBACK');
 
