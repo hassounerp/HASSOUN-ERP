@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -87,4 +87,14 @@ test('chart account updates validate partial fields without allowing code or typ
   assert.equal(validateAccountUpdate({ isActive: 'false' }, current).error, 'invalid_account_active');
   assert.equal(validateAccountUpdate({}, current).error, 'empty_account_update');
   assert.equal(validateAccountUpdate({ name: 'x' }, current).ok, false);
+});
+
+test('journal source identity is optional but must be a supported module and UUID pair', () => {
+  assert.deepEqual(validateJournalSource({}), { ok: true, source: null });
+  assert.deepEqual(validateJournalSource({ sourceModule: 'clientPayments', sourceRecordId: '11111111-1111-4111-8111-111111111111' }), {
+    ok: true, source: { module: 'clientPayments', recordId: '11111111-1111-4111-8111-111111111111' }
+  });
+  assert.equal(validateJournalSource({ sourceModule: 'clientPayments' }).ok, false);
+  assert.equal(validateJournalSource({ sourceModule: 'users', sourceRecordId: '11111111-1111-4111-8111-111111111111' }).ok, false);
+  assert.equal(validateJournalSource({ sourceModule: 'expenses', sourceRecordId: 'not-a-uuid' }).ok, false);
 });
