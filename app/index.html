@@ -637,5 +637,122 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')closeGlobalSearch();
 });
 
+
+/* ===== Admin-only, review-first legacy snapshot migration ===== */
+let _legacyMigration=null,_legacyMigrationUser=null;
+const LEGACY_COLLECTIONS=new Set(['clients','projects','projectItems','clientPayments','suppliers','items','purchases','issues','craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments','cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations','boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance']);
+function legacyUtf8Bytes(value){return new TextEncoder().encode(value).length}
+function buildLegacyImportBatches(data,snapshotId){
+ if(!data||typeof data!=='object'||Array.isArray(data)||! /^[A-Za-z0-9_.:-]{1,100}$/.test(snapshotId))throw new Error('بيانات النسخة أو معرّفها غير صالح');
+ const records=[],skippedCollections=[],skippedKeys=[],counts={};
+ for(const collection of Object.keys(data).sort()){
+  const rows=data[collection];
+  if(!Array.isArray(rows)){skippedKeys.push(collection);continue}
+  if(!LEGACY_COLLECTIONS.has(collection)){if(rows.length)skippedCollections.push({collection,count:rows.length});continue}
+  counts[collection]=rows.length;
+  rows.forEach((record,index)=>{
+   if(!record||typeof record!=='object'||Array.isArray(record))throw new Error('سجل غير صالح في '+collection+' رقم '+(index+1));
+   const item={collection,legacyId:snapshotId+':'+collection+':'+index,data:record};
+   if(legacyUtf8Bytes(JSON.stringify(record))>65536)throw new Error('سجل أكبر من 64KB في '+collection+' رقم '+(index+1));
+   records.push(item);
+  });
+ }
+ const batches=[];let current=[];
+ for(const item of records){
+  const candidate=current.concat([item]);
+  if(candidate.length>250||legacyUtf8Bytes(JSON.stringify({records:candidate}))>700*1024){
+   if(!current.length)throw new Error('تعذر تقسيم سجل إلى دفعة آمنة');
+   batches.push(current);current=[item];
+  }else current=candidate;
+  if(legacyUtf8Bytes(JSON.stringify({records:current}))>700*1024)throw new Error('حجم سجل يتجاوز حد الدفعة');
+ }
+ if(current.length)batches.push(current);
+ return {batches,total:records.length,counts,skippedCollections,skippedKeys,snapshotId};
+}
+function legacyMigrationStatus(message,isError=false){
+ const el=document.getElementById('legacyMigrationStatus');
+ if(el){el.textContent=message;el.style.color=isError?'#b42318':'var(--muted,#64748b)'}
+}
+function legacyMigrationPanel(){
+ const c=document.getElementById('content');if(!c)return;
+ const host=document.createElement('section');host.className='panel';host.style.cssText='margin-top:16px;padding:20px';
+ host.innerHTML='<div class="panelhead"><h3>نقل بيانات النسخة المحلية إلى الخادم</h3></div>'+
+ '<p class="muted">نقل أولي لمرة واحدة من ملف النسخة الاحتياطية. يلزم حساب مدير على الخادم. تتم مراجعة كل الدفعات قبل الاستيراد، ولا تُحذف أو تُعدّل بيانات الجهاز.</p>'+
+ '<div class="field"><label>ملف النسخة الاحتياطية JSON</label><input type="file" id="legacyMigrationFile" accept=".json,application/json"></div>'+
+ '<div class="pagegrid" style="margin-top:12px"><div class="field"><label>اسم مستخدم مدير الخادم</label><input id="legacyMigrationUsername" autocomplete="username"></div>'+
+ '<div class="field"><label>كلمة مرور مدير الخادم</label><input id="legacyMigrationPassword" type="password" autocomplete="current-password"></div></div>'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
+ '<button class="btn secondary" type="button" onclick="legacyMigrationLogin()">تسجيل دخول مدير الخادم</button>'+
+ '<button class="btn secondary" type="button" onclick="legacyMigrationPrepare()">فحص ملف النسخة وتجهيز المعاينة</button>'+
+ '<button class="btn" type="button" onclick="legacyMigrationPreview()">معاينة ما سيُستورد على الخادم</button>'+
+ '<button class="btn" type="button" onclick="legacyMigrationImport()">تأكيد الاستيراد</button></div>'+
+ '<div id="legacyMigrationStatus" class="hint" style="margin-top:14px">لم يتم اختيار ملف أو إرسال بيانات.</div>'+
+ '<div id="legacyMigrationReport" class="tablewrap" style="margin-top:10px"></div>';
+ c.appendChild(host);
+}
+const _backupPageMigration=backupPage;
+backupPage=function(c){_backupPageMigration(c);legacyMigrationPanel()};
+async function legacyMigrationLogin(){
+ if(!window.hsFS||typeof hsFS.apiLogin!=='function')return legacyMigrationStatus('نقل البيانات متاح من نسخة سطح المكتب فقط.',true);
+ const username=document.getElementById('legacyMigrationUsername')?.value||'',password=document.getElementById('legacyMigrationPassword')?.value||'';
+ if(!username.trim()||!password)return legacyMigrationStatus('أدخل بيانات حساب مدير الخادم.',true);
+ legacyMigrationStatus('جارٍ تسجيل الدخول إلى الخادم...');
+ try{const r=await hsFS.apiLogin({username,password});if(!r||!r.ok)return legacyMigrationStatus('فشل تسجيل الدخول: '+(r?.error||'تعذر الاتصال'),true);
+  if(r.user?.role!=='admin'){_legacyMigrationUser=null;return legacyMigrationStatus('الحساب ليس مدير نظام على الخادم؛ الاستيراد مخصص للمدير فقط.',true)}
+  _legacyMigrationUser=r.user;document.getElementById('legacyMigrationPassword').value='';
+  legacyMigrationStatus('تم تسجيل الدخول كمدير للخادم. يمكنك الآن تجهيز المعاينة.');
+ }catch(e){legacyMigrationStatus('تعذر تسجيل الدخول إلى الخادم.',true)}
+}
+async function legacyMigrationPrepare(){
+ const file=document.getElementById('legacyMigrationFile')?.files?.[0];if(!file)return legacyMigrationStatus('اختر ملف النسخة الاحتياطية أولاً.',true);
+ legacyMigrationStatus('جارٍ قراءة الملف والتحقق من السجلات...');
+ try{
+  const backupData=JSON.parse(await file.text());
+  if(!backupData||!backupData.data||typeof backupData.data!=='object'||Array.isArray(backupData.data))throw new Error('الملف ليس نسخة احتياطية معروفة من HASSOUN ERP');
+  const stamp=typeof backupData.created==='string'?backupData.created:'';
+  const snapshotId=stamp.replace(/[^A-Za-z0-9_.:-]/g,'-').slice(0,100);
+  if(!snapshotId)throw new Error('النسخة لا تحتوي تاريخ إنشاء ثابتًا؛ لا يمكن ضمان منع التكرار بأمان');
+  _legacyMigration=buildLegacyImportBatches(backupData.data,snapshotId);
+  const excluded=_legacyMigration.skippedCollections.reduce((n,x)=>n+x.count,0);
+  document.getElementById('legacyMigrationReport').innerHTML='<p><b>معرّف النسخة:</b> '+escH(snapshotId)+'</p><p><b>السجلات المجهزة:</b> '+_legacyMigration.total+' — <b>الدفعات:</b> '+_legacyMigration.batches.length+'</p><p><b>مجموعات مستبعدة:</b> '+excluded+' سجل — <b>مفاتيح غير مصفوفات:</b> '+_legacyMigration.skippedKeys.length+'</p><p><b>حسب المجموعة:</b> '+escH(Object.entries(_legacyMigration.counts).map(([k,v])=>k+': '+v).join(' | ')||'لا توجد سجلات')+'</p>';
+  legacyMigrationStatus('تم فحص الملف محليًا فقط. لم يتم إرسال أي بيانات إلى الخادم. احتفظ بالنسخة الأصلية.');
+ }catch(e){_legacyMigration=null;legacyMigrationStatus(e.message||'تعذر قراءة النسخة الاحتياطية.',true)}
+}
+async function legacyMigrationPreview(){
+ if(!_legacyMigration)return legacyMigrationStatus('جهّز ملف النسخة أولاً.',true);
+ if(!_legacyMigrationUser||_legacyMigrationUser.role!=='admin')return legacyMigrationStatus('سجّل الدخول بحساب مدير الخادم أولاً.',true);
+ legacyMigrationStatus('جارٍ إرسال معاينات الدفعات إلى الخادم دون استيرادها...');
+ try{
+  const summaries=[];
+  for(let i=0;i<_legacyMigration.batches.length;i++){
+   const response=await hsFS.apiRequest({path:'/api/v1/migration/preview',method:'POST',body:{records:_legacyMigration.batches[i]}});
+   if(!response?.ok)throw new Error('فشلت معاينة الدفعة '+(i+1)+': '+(response?.error||'خطأ اتصال'));
+   summaries.push(response.data);
+  }
+  const totals=summaries.reduce((a,x)=>{for(const k of ['total','uniqueIncoming','newRecords','alreadyImported','duplicateKeysInBatch','recordIdCollisions'])a[k]=(a[k]||0)+(x[k]||0);return a},{});
+  _legacyMigration.preview=totals;
+  document.getElementById('legacyMigrationReport').insertAdjacentHTML('beforeend','<hr><p><b>نتيجة معاينة الخادم:</b></p><p>جديد: '+totals.newRecords+' — مستورد سابقًا: '+totals.alreadyImported+' — تعارض معرّفات: '+totals.recordIdCollisions+' — مفاتيح مكررة: '+totals.duplicateKeysInBatch+'</p>');
+  if(totals.recordIdCollisions||totals.duplicateKeysInBatch)legacyMigrationStatus('توجد تعارضات؛ تم إيقاف الاستيراد. لا تضغط تأكيد الاستيراد.',true);
+  else legacyMigrationStatus('اكتملت المعاينة. لم تُكتب أي سجلات بعد. راجع الأعداد ثم أكّد الاستيراد.');
+ }catch(e){_legacyMigration.preview=null;legacyMigrationStatus(e.message||'فشلت معاينة الخادم.',true)}
+}
+async function legacyMigrationImport(){
+ if(!_legacyMigration?.preview)return legacyMigrationStatus('نفّذ معاينة الخادم أولاً.',true);
+ if(!_legacyMigrationUser||_legacyMigrationUser.role!=='admin')return legacyMigrationStatus('جلسة المدير غير متاحة؛ سجّل الدخول مجددًا.',true);
+ if(_legacyMigration.preview.recordIdCollisions||_legacyMigration.preview.duplicateKeysInBatch)return legacyMigrationStatus('الاستيراد موقوف بسبب تعارضات في المعاينة.',true);
+ if(!confirm('سيتم استيراد '+_legacyMigration.preview.newRecords+' سجل جديد إلى الخادم. لن يتم حذف بيانات الجهاز. هل تؤكد؟'))return;
+ legacyMigrationStatus('بدأ الاستيراد؛ لا تغلق البرنامج حتى تظهر النتيجة...');
+ let imported=0,skipped=0;
+ try{
+  for(let i=0;i<_legacyMigration.batches.length;i++){
+   const response=await hsFS.apiRequest({path:'/api/v1/migration/import',method:'POST',body:{records:_legacyMigration.batches[i]}});
+   if(!response?.ok)throw new Error('توقف الاستيراد عند الدفعة '+(i+1)+'. '+(response?.error||'تعذر الاتصال')+'. يمكن إعادة المحاولة بنفس ملف النسخة ومعرّفها بأمان.');
+   imported+=response.data.imported||0;skipped+=response.data.skipped||0;
+   legacyMigrationStatus('تم استيراد '+(i+1)+' من '+_legacyMigration.batches.length+' دفعة...');
+  }
+  legacyMigrationStatus('اكتمل النقل الأولي: '+imported+' سجل جديد، و'+skipped+' سجل تم تخطيه لأنه مستورد سابقًا. احتفظ بالنسخة الأصلية؛ المزامنة المستمرة لم تُفعّل بعد.');
+ }catch(e){legacyMigrationStatus(e.message||'توقف الاستيراد. أعد المحاولة بنفس النسخة لتجاوز الدفعات التي اكتملت.',true)}
+}
+
 navBuild();render();
 </script></body></html>
