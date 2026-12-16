@@ -408,6 +408,7 @@ app.patch('/api/v1/accounting/accounts/:code', checkOrigin, writeLimiter, curren
   try {
     client = await pool.connect();
     await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_account_hierarchy_guard'))");
     const found = await client.query('SELECT code,name,account_type,parent_code,is_active FROM hs_accounts WHERE code=$1 FOR UPDATE', [req.params.code]);
     if (!found.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'account_not_found'); }
     const checked = accounting.validateAccountUpdate(req.body, found.rows[0]);
