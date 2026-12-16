@@ -91,10 +91,10 @@ test('chart account updates validate partial fields without allowing code or typ
 
 test('journal source identity is optional but must be a supported module and UUID pair', () => {
   assert.deepEqual(validateJournalSource({}), { ok: true, source: null });
-  assert.deepEqual(validateJournalSource({ sourceModule: 'clientPayments', sourceRecordId: '11111111-1111-4111-8111-111111111111' }), {
-    ok: true, source: { module: 'clientPayments', recordId: '11111111-1111-4111-8111-111111111111' }
+  assert.deepEqual(validateJournalSource({ sourceModule: 'client_payments', sourceRecordId: '11111111-1111-4111-8111-111111111111' }), {
+    ok: true, source: { module: 'client_payments', recordId: '11111111-1111-4111-8111-111111111111' }
   });
-  assert.equal(validateJournalSource({ sourceModule: 'clientPayments' }).ok, false);
+  assert.equal(validateJournalSource({ sourceModule: 'client_payments' }).ok, false);
   assert.equal(validateJournalSource({ sourceModule: 'users', sourceRecordId: '11111111-1111-4111-8111-111111111111' }).ok, false);
   assert.equal(validateJournalSource({ sourceModule: 'expenses', sourceRecordId: 'not-a-uuid' }).ok, false);
 });
