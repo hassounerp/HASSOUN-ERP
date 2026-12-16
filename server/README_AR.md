@@ -71,6 +71,9 @@
 - `GET /api/v1/accounting/journals`
 - `GET /api/v1/accounting/journals/:id`
 - `POST /api/v1/accounting/journals`
+- `GET /api/v1/accounting/reports/trial-balance?asOf=YYYY-MM-DD`
+- `GET /api/v1/accounting/reports/income-statement?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- `GET /api/v1/accounting/reports/general-ledger/:code?from=YYYY-MM-DD&to=YYYY-MM-DD`
 
 جميع المسارات تتطلب جلسة صالحة وصلاحية الحسابات. ترحيل قيد يتطلب وجود فترة مالية تغطي التاريخ وحسابات نشطة. طبقة الدفتر العام هذه أصبحت في الخادم، لكنها **لم تُربط بعد بشاشات برنامج Electron أو ببيانات التخزين المحلي**؛ لا تعتبرها دورة محاسبية جاهزة للاستخدام اليومي قبل إكمال واجهة القيود والتقارير واختبار التكامل على قاعدة بيانات فعلية.
 
