@@ -14,6 +14,8 @@ test('API base URL requires HTTPS except explicit loopback development hosts', (
 
 test('configured application origin is a strict origin, not a URL with path or credentials', () => {
   assert.equal(validateAppOrigin('https://desktop.example.com'), 'https://desktop.example.com');
+  assert.equal(validateAppOrigin('app://hassoun-erp'), 'app://hassoun-erp');
+  assert.throws(() => validateAppOrigin('app://another-app'));
   assert.throws(() => validateAppOrigin('https://desktop.example.com/path'));
   assert.throws(() => validateAppOrigin('http://desktop.example.com'));
 });

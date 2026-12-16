@@ -6,6 +6,105 @@ const { pathToFileURL } = require('url');
 const bc = require('./backupcrypt');
 const sqlstore = require('./sqlstore');
 
+// ---- Central API bridge: renderer never receives the session token ----
+const apiTransport = require('./api-transport');
+const API_APP_ORIGIN = 'app://hassoun-erp';
+function apiConfigFile() {
+  const dir = path.join(app.getPath('userData'), 'data');
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, 'api-config.json');
+}
+function apiTokenFile() {
+  const dir = path.join(app.getPath('userData'), 'data');
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, 'api-session.bin');
+}
+function readApiConfig() {
+  try {
+    const value = JSON.parse(fs.readFileSync(apiConfigFile(), 'utf8'));
+    return { baseUrl: apiTransport.validateApiBaseUrl(value.baseUrl) };
+  } catch (_) {
+    const fromEnv = process.env.HASSOUN_API_URL;
+    if (!fromEnv) return null;
+    try { return { baseUrl: apiTransport.validateApiBaseUrl(fromEnv) }; } catch (_) { return null; }
+  }
+}
+function saveApiConfig(baseUrl) {
+  const normalized = apiTransport.validateApiBaseUrl(baseUrl);
+  const file = apiConfigFile(), tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify({ format: 1, baseUrl: normalized }), { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(tmp, file);
+  return normalized;
+}
+function readApiToken() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    return safeStorage.decryptString(fs.readFileSync(apiTokenFile()));
+  } catch (_) { return null; }
+}
+function saveApiToken(token) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('secure_storage_unavailable');
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) throw new Error('invalid_session_token');
+  const file = apiTokenFile(), tmp = file + '.tmp';
+  fs.writeFileSync(tmp, safeStorage.encryptString(token), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+function clearApiToken() {
+  try { const file = apiTokenFile(); if (fs.existsSync(file)) fs.unlinkSync(file); } catch (_) {}
+}
+function createConfiguredApi() {
+  const config = readApiConfig();
+  if (!config) throw new Error('api_server_not_configured');
+  return apiTransport.createApiTransport({
+    baseUrl: config.baseUrl,
+    appOrigin: API_APP_ORIGIN,
+    fetchImpl: (...args) => fetch(...args),
+    getToken: async () => readApiToken(),
+    setToken: async token => saveApiToken(token),
+    clearToken: async () => clearApiToken()
+  });
+}
+ipcMain.handle('hs-api-config-get', e => {
+  if (!trustedRenderer(e)) return { ok: false, error: 'untrusted_sender' };
+  const config = readApiConfig();
+  return { ok: true, configured: !!config, baseUrl: config ? config.baseUrl : '' };
+});
+ipcMain.handle('hs-api-config-set', (e, baseUrl) => {
+  if (!trustedRenderer(e)) return { ok: false, error: 'untrusted_sender' };
+  try {
+    const previous = readApiConfig();
+    const normalized = saveApiConfig(baseUrl);
+    if (!previous || previous.baseUrl !== normalized) clearApiToken();
+    return { ok: true, baseUrl: normalized };
+  } catch (_) { return { ok: false, error: 'invalid_api_url' }; }
+});
+ipcMain.handle('hs-api-login', async (e, credentials) => {
+  if (!trustedRenderer(e)) return { ok: false, error: 'untrusted_sender' };
+  try {
+    if (!credentials || typeof credentials !== 'object') return { ok: false, error: 'invalid_credentials' };
+    const result = await createConfiguredApi().login(credentials.username, credentials.password);
+    return { ok: true, user: result.user };
+  } catch (error) {
+    return { ok: false, error: error && error.status === 401 ? 'invalid_credentials' : (error && error.message === 'api_server_not_configured' ? 'api_server_not_configured' : 'api_connection_failed') };
+  }
+});
+ipcMain.handle('hs-api-request', async (e, request) => {
+  if (!trustedRenderer(e)) return { ok: false, error: 'untrusted_sender' };
+  try {
+    if (!request || typeof request !== 'object') return { ok: false, error: 'invalid_request' };
+    const data = await createConfiguredApi().request(request.path, request.method || 'GET', request.body);
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: error && typeof error.message === 'string' ? error.message : 'api_connection_failed', status: error && error.status || 0 };
+  }
+});
+ipcMain.handle('hs-api-logout', async e => {
+  if (!trustedRenderer(e)) return { ok: false, error: 'untrusted_sender' };
+  try { await createConfiguredApi().logout(); return { ok: true }; }
+  catch (_) { clearApiToken(); return { ok: true }; }
+});
+
+
 const lock = app.requestSingleInstanceLock();
 if (!lock) { app.quit(); }
 

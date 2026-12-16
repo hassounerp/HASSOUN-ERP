@@ -9,5 +9,10 @@ contextBridge.exposeInMainWorld('hsFS', {
   encStatus: () => ipcRenderer.invoke('hs-enc-status'),
   setEncPass: pw => ipcRenderer.invoke('hs-enc-set', pw),
   latestInfo: () => ipcRenderer.invoke('hs-latest-info'),
-  restoreEnc: pw => ipcRenderer.invoke('hs-restore-enc', pw)
+  restoreEnc: pw => ipcRenderer.invoke('hs-restore-enc', pw),
+  apiConfigGet: () => ipcRenderer.invoke('hs-api-config-get'),
+  apiConfigSet: baseUrl => ipcRenderer.invoke('hs-api-config-set', baseUrl),
+  apiLogin: credentials => ipcRenderer.invoke('hs-api-login', credentials),
+  apiRequest: request => ipcRenderer.invoke('hs-api-request', request),
+  apiLogout: () => ipcRenderer.invoke('hs-api-logout')
 });

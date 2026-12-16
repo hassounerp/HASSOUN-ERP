@@ -17,6 +17,7 @@ function validateApiBaseUrl(value) {
 }
 
 function validateAppOrigin(value) {
+  if (value === 'app://hassoun-erp') return value;
   return validateOrigin(value, 'app_origin');
 }
 
