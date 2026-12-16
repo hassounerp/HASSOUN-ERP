@@ -5,7 +5,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
   pull_request:
     branches: [main]
 jobs:
@@ -19,7 +19,7 @@ jobs:
       - run: npm install
       - name: Report dependency audit findings
         run: npm audit --omit=dev --audit-level=high || true
-      - run: node --check server/server.js && node --check server/validation.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js && node --check scripts/verify-legacy-import.js
+      - run: node --check server/server.js && node --check server/accounting.js && node --check server/validation.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js && node --check scripts/verify-legacy-import.js
       - run: npm test
       - run: npm run test:server
   windows-build:
