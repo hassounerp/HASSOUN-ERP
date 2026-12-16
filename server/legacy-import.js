@@ -11,7 +11,7 @@ function legacyUuid(collection, legacyId) {
   }
   const digest = crypto.createHash('sha1')
     .update(NAMESPACE)
-    .update(Buffer.from(collection + '\\0' + legacyId, 'utf8'))
+    .update(Buffer.from(collection + '\0' + legacyId, 'utf8'))
     .digest();
   const bytes = Buffer.from(digest.subarray(0, 16));
   bytes[6] = (bytes[6] & 0x0f) | 0x50;
