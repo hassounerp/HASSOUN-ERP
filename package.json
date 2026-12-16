@@ -1,0 +1,64 @@
+{
+  "name": "hassoun-erp",
+  "version": "11.0.0",
+  "description": "HASSOUN ERP v11.0 - treasury and bank accounts",
+  "main": "main.js",
+  "author": "HASSOUN",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "test:store": "node tests/local-store.test.js",
+    "test:permissions": "node tests/permissions.test.js",
+    "test": "node tests/local-store.test.js && node tests/permissions.test.js && node tests/backup-crypt.test.js && node --no-warnings tests/sqlite-store.test.js && node tests/version-sync.test.js",
+    "test:crypt": "node tests/backup-crypt.test.js",
+    "test:sqlite": "node --no-warnings tests/sqlite-store.test.js",
+    "test:ui": "python tests/ui/run_all.py"
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.hassoun.erp",
+    "productName": "HASSOUN ERP",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "perMachine": false
+    }
+  },
+  "optionalDependencies": {
+    "sql.js": "^1.10.3"
+  }
+}

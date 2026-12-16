@@ -1,0 +1,2 @@
+HASSOUN ERP v11.0.0
+Treasury and bank accounts: opening balances, account on every cash movement, transfers, account statements, dashboard liquidity

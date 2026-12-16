@@ -1,0 +1,28 @@
+/* HASSOUN ERP v10 — visual foundation. Additive only; business logic and storage remain unchanged. */
+:root{
+ --bg:#f3f6fa;--panel:#fff;--ink:#17243a;--muted:#6f7d91;--line:#e4eaf1;
+ --nav:#101d33;--nav2:#192d49;--gold:#c9a45c;--teal:#087f78;--blue:#3568c8;
+ --shadow:0 12px 32px rgba(20,39,67,.065);--radius:16px;
+}
+body{background:radial-gradient(ellipse at 90% 0%,rgba(8,127,120,.055),transparent 32%),var(--bg);color:var(--ink)}
+.shell{grid-template-columns:272px minmax(0,1fr)}
+.side{background:linear-gradient(165deg,#142641 0%,#0c1729 72%);padding:22px 16px;box-shadow:-8px 0 30px rgba(7,19,36,.08)}
+.brand{padding:7px 8px 22px;gap:13px}.brand b{font-size:16px;letter-spacing:.35px}.brand small{display:block;color:#aebbd0;margin-top:5px;font-size:11px}
+.logo{border-radius:15px;border-color:rgba(201,164,92,.8);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.nav{gap:5px}.nav button{border:1px solid transparent;border-radius:11px;padding:11px 12px;color:#d9e3f0;transition:background .18s,border-color .18s,transform .18s}
+.nav button:hover{background:#ffffff12;border-color:#ffffff12;transform:translateX(-2px)}
+.nav button.active{background:linear-gradient(90deg,rgba(8,127,120,.28),rgba(8,127,120,.08));border-color:rgba(77,190,176,.28);color:#fff;box-shadow:inset -3px 0 0 var(--gold)}
+.navlabel{color:#8798b1;letter-spacing:.5px;font-size:10px;font-weight:700;margin:21px 10px 8px}
+.sidefoot{border-top:1px solid #ffffff18;color:#9baac0;line-height:1.9;padding:15px 8px;font-size:11px}
+main{min-width:0}.top{height:78px;padding:0 clamp(16px,2.5vw,34px);background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);box-shadow:0 4px 18px rgba(20,39,67,.025)}
+.top h1{font-weight:800;letter-spacing:-.25px}.top small{font-size:11px}.content{padding:clamp(17px,2.5vw,32px);max-width:1800px;margin:auto}
+.panel,.stat{border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.panelhead{padding:18px 21px}.panelhead h3{font-weight:800}
+.stat{position:relative;overflow:hidden;padding:19px 20px;background:linear-gradient(145deg,#fff,#fbfcfe)}.stat:after{content:"";position:absolute;left:-22px;bottom:-34px;width:94px;height:94px;border:14px solid rgba(8,127,120,.055);border-radius:50%}.stat .num{font-weight:800;letter-spacing:-.5px}
+.btn{border-radius:10px;font-weight:700;box-shadow:0 4px 10px rgba(8,127,120,.1);transition:transform .15s,box-shadow .15s}.btn:hover{transform:translateY(-1px);box-shadow:0 7px 15px rgba(8,127,120,.14)}.btn.secondary{box-shadow:none;border:1px solid var(--line);background:#f8fafc;color:#34445b}.btn.danger{box-shadow:none}
+input,select,textarea{border-radius:10px!important;border-color:#dce4ed!important;min-height:40px}input:focus,select:focus,textarea:focus{outline:0;border-color:#5aa9a1!important;box-shadow:0 0 0 3px rgba(8,127,120,.1)}
+table th{font-weight:800;color:#526176;background:#f6f8fb}table td{color:#34445b}tbody tr:hover{background:#f8fbfc}
+.tag{border-radius:20px;padding:5px 9px;font-weight:700}.welcome h2{font-weight:800;letter-spacing:-.3px}.welcome p{color:var(--muted)}
+.toast{border-radius:12px;box-shadow:0 12px 35px rgba(7,19,36,.2)}
+@media(max-width:1050px){.shell{grid-template-columns:238px 1fr}}
+@media(max-width:760px){.shell{grid-template-columns:1fr}.side{width:260px}.content{padding:16px 12px}.top{height:68px}.panel,.stat{border-radius:13px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
