@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const bc = require('./backupcrypt');
 const sqlstore = require('./sqlstore');
+const atomicWriteFile = require('./atomic-file');
 
 // ---- Central API bridge: renderer never receives the session token ----
 const apiTransport = require('./api-transport');
@@ -31,9 +32,8 @@ function readApiConfig() {
 }
 function saveApiConfig(baseUrl) {
   const normalized = apiTransport.validateApiBaseUrl(baseUrl);
-  const file = apiConfigFile(), tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify({ format: 1, baseUrl: normalized }), { encoding: 'utf8', mode: 0o600 });
-  fs.renameSync(tmp, file);
+  const file = apiConfigFile();
+  atomicWriteFile(file, JSON.stringify({ format: 1, baseUrl: normalized }), { encoding: 'utf8', mode: 0o600 });
   return normalized;
 }
 function readApiToken() {
@@ -45,9 +45,8 @@ function readApiToken() {
 function saveApiToken(token) {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('secure_storage_unavailable');
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) throw new Error('invalid_session_token');
-  const file = apiTokenFile(), tmp = file + '.tmp';
-  fs.writeFileSync(tmp, safeStorage.encryptString(token), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  const file = apiTokenFile();
+  atomicWriteFile(file, safeStorage.encryptString(token), { mode: 0o600 });
 }
 function clearApiToken() {
   try { const file = apiTokenFile(); if (fs.existsSync(file)) fs.unlinkSync(file); } catch (_) {}
