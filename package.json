@@ -35,6 +35,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "sqlstore.js",
+      "backupcrypt.js",
       "app/**/*",
       "build/**/*"
     ],

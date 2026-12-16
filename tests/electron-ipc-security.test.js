@@ -13,3 +13,13 @@ test('Electron IPC handlers enforce the trusted renderer boundary', () => {
   assert.match(source, /event\.sender === win\.webContents/);
   assert.match(source, /event\.senderFrame\.url === expectedUrl/);
 });
+
+
+test('Windows application package includes every required root storage module', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  const included = new Set(pkg.build && pkg.build.files || []);
+  for (const file of ['main.js', 'preload.js', 'backupcrypt.js', 'sqlstore.js']) {
+    assert.ok(included.has(file), `packaged application must include ${file}`);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', file)), `required root module must exist: ${file}`);
+  }
+});
