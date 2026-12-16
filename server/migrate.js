@@ -9,7 +9,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process
   try {
     await client.query('CREATE TABLE IF NOT EXISTS hs_schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
     const dir = path.join(__dirname, 'migrations');
-    const names = fs.readdirSync(dir).filter(name => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(name)).sort();
+    const names = fs.readdirSync(dir).filter(name => /^\d+_[a-z0-9_-]+\.sql$/i.test(name)).sort();
     for (const name of names) {
       const done = await client.query('SELECT 1 FROM hs_schema_migrations WHERE name=$1', [name]);
       if (done.rowCount) { console.log(name + ' already applied'); continue; }
