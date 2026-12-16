@@ -805,7 +805,7 @@ document.addEventListener('keydown',e=>{
 
 /* ===== Admin-only, review-first legacy snapshot migration ===== */
 let _legacyMigration=null,_legacyMigrationUser=null;
-const LEGACY_COLLECTIONS=new Set(['clients','projects','projectItems','clientPayments','suppliers','items','purchases','issues','craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments','cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations','boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance']);
+const LEGACY_COLLECTIONS=new Set(['clients','projects','projectItems','clientPayments','clientCertificates','subcontractCertificates','suppliers','items','purchases','issues','craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments','cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations','boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance']);
 function legacyUtf8Bytes(value){return new TextEncoder().encode(value).length}
 function buildLegacyImportBatches(data,snapshotId){
  if(!data||typeof data!=='object'||Array.isArray(data)||! /^[A-Za-z0-9_.:-]{1,100}$/.test(snapshotId))throw new Error('بيانات النسخة أو معرّفها غير صالح');
