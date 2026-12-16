@@ -203,8 +203,8 @@ function buildClientCertificateJournal(record) {
   const amountCents = toCents(record.amount);
   if (amountCents === null || amountCents <= 0) return { ok: false, error: 'invalid_client_certificate_amount' };
   if (!validDate(record.date)) return { ok: false, error: 'invalid_client_certificate_date' };
-  const receivable = typeof record.receivableAccount === 'string' ? record.receivableAccount.trim() : '1100';
-  const revenue = typeof record.revenueAccount === 'string' ? record.revenueAccount.trim() : '4000';
+  const receivable = typeof record.receivableAccount === 'string' && record.receivableAccount.trim() ? record.receivableAccount.trim() : '1100';
+  const revenue = typeof record.revenueAccount === 'string' && record.revenueAccount.trim() ? record.revenueAccount.trim() : '4000';
   if (!/^[0-9A-Za-z._-]{2,30}$/.test(receivable) || !/^[0-9A-Za-z._-]{2,30}$/.test(revenue) || receivable === revenue) return { ok: false, error: 'invalid_client_certificate_accounts' };
   const client = typeof record.client === 'string' ? record.client.trim() : '';
   const project = typeof record.project === 'string' ? record.project.trim() : '';
@@ -219,8 +219,8 @@ function buildSubcontractCertificateJournal(record) {
   const amountCents = toCents(record.amount);
   if (amountCents === null || amountCents <= 0) return { ok: false, error: 'invalid_subcontract_certificate_amount' };
   if (!validDate(record.date)) return { ok: false, error: 'invalid_subcontract_certificate_date' };
-  const cost = typeof record.costAccount === 'string' ? record.costAccount.trim() : '5000';
-  const liability = typeof record.liabilityAccount === 'string' ? record.liabilityAccount.trim() : '2100';
+  const cost = typeof record.costAccount === 'string' && record.costAccount.trim() ? record.costAccount.trim() : '5000';
+  const liability = typeof record.liabilityAccount === 'string' && record.liabilityAccount.trim() ? record.liabilityAccount.trim() : '2100';
   if (!/^[0-9A-Za-z._-]{2,30}$/.test(cost) || !/^[0-9A-Za-z._-]{2,30}$/.test(liability) || cost === liability) return { ok: false, error: 'invalid_subcontract_certificate_accounts' };
   const contractor = typeof record.contractor === 'string' ? record.contractor.trim() : '';
   const project = typeof record.project === 'string' ? record.project.trim() : '';
