@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -123,4 +123,18 @@ test('expense posting requires explicit expense and cash/bank accounts and balan
   assert.equal(buildExpenseJournal({ date: '2026-12-16', amount: 0, expenseAccount: '6000', account: '1000' }).error, 'invalid_expense_amount');
   assert.equal(buildExpenseJournal({ date: '2026-02-30', amount: 10, expenseAccount: '6000', account: '1000' }).error, 'invalid_expense_date');
   assert.equal(buildExpenseJournal({ date: '2026-12-16', amount: 10, expenseAccount: '6000', account: '6000' }).error, 'invalid_expense_accounts');
+});
+
+test('supplier payment debits supplier liabilities and credits an explicit active cash/bank account code', () => {
+  const result = buildSupplierPaymentJournal({ date: '2026-12-16', amount: '700.25', supplier: 'مؤسسة النور', invoice: 'INV-22', account: '1010' });
+  assert.equal(result.ok, true);
+  assert.equal(result.journal.description, 'سداد مستحقات مورد - مؤسسة النور - فاتورة INV-22');
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '2000', debit: '700.25', credit: '0' },
+    { accountCode: '1010', debit: '0', credit: '700.25' }
+  ]);
+  assert.equal(buildSupplierPaymentJournal({ date: '2026-12-16', amount: 0, supplier: 'مورد', account: '1000' }).error, 'invalid_supplier_payment_amount');
+  assert.equal(buildSupplierPaymentJournal({ date: '2026-02-30', amount: 10, supplier: 'مورد', account: '1000' }).error, 'invalid_supplier_payment_date');
+  assert.equal(buildSupplierPaymentJournal({ date: '2026-12-16', amount: 10, supplier: 'مورد', account: '2000' }).error, 'invalid_supplier_payment_cash_account');
+  assert.equal(buildSupplierPaymentJournal({ date: '2026-12-16', amount: 10, supplier: '', account: '1000' }).error, 'invalid_supplier_payment_supplier');
 });
