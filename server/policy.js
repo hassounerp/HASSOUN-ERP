@@ -11,8 +11,7 @@ const ROLE_WRITE = {
 const COLLECTIONS = new Set([
   'clients','projects','projectItems','clientPayments','suppliers','items','purchases','issues',
   'craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments',
-  'cheques','equipment','equipmentMoves','reports','settings','users','audit','profit','stock',
-  'alerts','supplierPayments','health','balances','accounts','transfers','treasury','quotations',
+  'cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations',
   'boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance'
 ]);
 
