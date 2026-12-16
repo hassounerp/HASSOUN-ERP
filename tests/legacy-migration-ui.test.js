@@ -75,5 +75,5 @@ test('central authenticated sessions are read-only until continuous sync is impl
 
 test('central sessions never display device-local records as company records', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
-  assert.match(html, /const db=\(\)=>\{if\(typeof AUTH_MODE!=='undefined'&&AUTH_MODE==='server'\)return \{\};/);
+  assert.match(html, /const db=\(\)=>\{if\(typeof AUTH_MODE!=='undefined'&&AUTH_MODE==='server'\)return centralSnapshot\|\|\{\};/);
 });
