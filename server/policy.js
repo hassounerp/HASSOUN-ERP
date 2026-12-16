@@ -23,10 +23,12 @@ function can(user, collection, action) {
   if (user.role === 'admin') return true;
   if (ADMIN_ONLY.has(collection)) return false;
   const override = user.permissions && user.permissions[collection];
-  if (override && Object.prototype.hasOwnProperty.call(override, action)) {
-    if (action === 'd') return !!override.d && !!override.w && !!override.r;
+  // A saved per-user rule is authoritative: omitted flags mean denied, never role fallback.
+  if (override && typeof override === 'object' && !Array.isArray(override)) {
+    if (action === 'r') return !!override.r;
     if (action === 'w') return !!override.w && !!override.r;
-    return !!override.r;
+    if (action === 'd') return !!override.d && !!override.w && !!override.r;
+    return false;
   }
   if (action === 'r') return true;
   const writes = ROLE_WRITE[user.role] || [];
