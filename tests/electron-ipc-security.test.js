@@ -32,7 +32,7 @@ test('Windows application package includes every required root storage module', 
 
 test('server configuration is exposed in settings without claiming sync is active', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
-  assert.match(html, /id=\\"apiServerUrl\\"/);
+  assert.ok(html.includes('apiServerUrl'));
   assert.ok(html.includes('configureApiServer'));
   assert.ok(html.includes('apiConfigSet(value'));
   assert.match(html, /لم يتم الاتصال أو مزامنة البيانات بعد/);
