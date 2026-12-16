@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.2.4",
-  "description": "HASSOUN ERP 11.2.4 - central session local-data isolation",
+  "version": "11.2.5",
+  "description": "HASSOUN ERP 11.2.5 - first-run administrator setup and central login restored",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
