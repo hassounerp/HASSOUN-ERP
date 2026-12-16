@@ -366,8 +366,10 @@ app.get('/api/v1/accounting/accounts', currentSession, async (req, res, next) =>
     if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
     const q = await pool.query(`
       SELECT a.code,a.name,a.account_type,a.parent_code,a.is_active,
-        COALESCE(SUM(l.debit-l.credit),0)::numeric(18,2)::text AS net_balance
-      FROM hs_accounts a LEFT JOIN hs_journal_lines l ON l.account_code=a.code
+        COALESCE(SUM(l.debit-l.credit) FILTER (WHERE j.status='posted'),0)::numeric(18,2)::text AS net_balance
+      FROM hs_accounts a
+      LEFT JOIN hs_journal_lines l ON l.account_code=a.code
+      LEFT JOIN hs_journals j ON j.id=l.journal_id
       GROUP BY a.code ORDER BY a.code
     `);
     res.json({ accounts: q.rows });
@@ -545,6 +547,49 @@ app.get('/api/v1/accounting/reports/trial-balance', currentSession, async (req, 
     `,[asOf]);
     const totals=q.rows.reduce((t,row)=>({debit:t.debit+accounting.toBigCents(row.debit_balance),credit:t.credit+accounting.toBigCents(row.credit_balance)}),{debit:0n,credit:0n});
     res.json({asOf,accounts:q.rows,totals:{debit:accounting.formatBigCents(totals.debit),credit:accounting.formatBigCents(totals.credit),balanced:totals.debit===totals.credit}});
+  } catch(e){next(e)}
+});
+app.get('/api/v1/accounting/reports/balance-sheet', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const asOf=req.query.asOf;
+    if(!accounting.validDate(asOf))return fail(res,400,'invalid_as_of_date');
+    const balances=await pool.query(`
+      SELECT a.code,a.name,a.account_type,
+        COALESCE(SUM(l.debit-l.credit),0)::numeric(18,2)::text AS debit_net
+      FROM hs_accounts a
+      LEFT JOIN hs_journal_lines l ON l.account_code=a.code
+      LEFT JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted' AND j.journal_date<=$1
+      WHERE l.id IS NULL OR j.id IS NOT NULL
+      GROUP BY a.code ORDER BY a.code
+    `,[asOf]);
+    const lines=balances.rows.map(row=>{
+      const net=accounting.toBigCents(row.debit_net);
+      const amount=row.account_type==='asset'?net:
+        (row.account_type==='liability'||row.account_type==='equity'?-net:0n);
+      return {...row,balance:accounting.formatBigCents(amount)};
+    });
+    const earningsQuery=await pool.query(`
+      SELECT COALESCE(SUM(l.credit-l.debit),0)::numeric(18,2)::text AS retained_current_earnings
+      FROM hs_journal_lines l
+      JOIN hs_accounts a ON a.code=l.account_code AND a.account_type IN ('revenue','expense')
+      JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted' AND j.journal_date<=$1
+    `,[asOf]);
+    const currentEarnings=accounting.toBigCents(earningsQuery.rows[0].retained_current_earnings);
+    const assets=lines.filter(x=>x.account_type==='asset');
+    const liabilities=lines.filter(x=>x.account_type==='liability');
+    const equity=lines.filter(x=>x.account_type==='equity');
+    const sum=items=>items.reduce((total,item)=>total+accounting.toBigCents(item.balance),0n);
+    const totalAssets=sum(assets),totalLiabilities=sum(liabilities),equityAccounts=sum(equity);
+    const totalEquity=equityAccounts+currentEarnings;
+    res.json({
+      asOf,
+      assets:{accounts:assets,total:accounting.formatBigCents(totalAssets)},
+      liabilities:{accounts:liabilities,total:accounting.formatBigCents(totalLiabilities)},
+      equity:{accounts:equity,currentEarnings:accounting.formatBigCents(currentEarnings),total:accounting.formatBigCents(totalEquity)},
+      totalLiabilitiesAndEquity:accounting.formatBigCents(totalLiabilities+totalEquity),
+      balanced:totalAssets===totalLiabilities+totalEquity
+    });
   } catch(e){next(e)}
 });
 app.get('/api/v1/accounting/reports/income-statement', currentSession, async (req, res, next) => {
