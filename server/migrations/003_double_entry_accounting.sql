@@ -67,3 +67,53 @@ DROP TRIGGER IF EXISTS hs_journal_lines_immutable ON hs_journal_lines;
 CREATE TRIGGER hs_journal_lines_immutable
 BEFORE UPDATE OR DELETE ON hs_journal_lines
 FOR EACH ROW EXECUTE FUNCTION hs_reject_posted_journal_mutation();
+
+-- Starter chart for a construction and contracting business. Customize names/codes before first live posting.
+INSERT INTO hs_accounts(code,name,account_type) VALUES
+('1000','الصندوق - نقدية','asset'),
+('1010','البنوك','asset'),
+('1100','العملاء وأرصدة العقود','asset'),
+('1200','مخزون المواد','asset'),
+('1300','الأصول والمعدات','asset'),
+('2000','الموردون','liability'),
+('2100','ضرائب ومستحقات','liability'),
+('3000','رأس المال','equity'),
+('3100','الأرباح المحتجزة','equity'),
+('4000','إيرادات تنفيذ المشروعات','revenue'),
+('4100','إيرادات أخرى','revenue'),
+('5000','تكاليف مباشرة للمشروعات','expense'),
+('5100','أجور العمالة','expense'),
+('5200','تكلفة المواد','expense'),
+('6000','مصروفات إدارية وعمومية','expense')
+ON CONFLICT(code) DO NOTHING;
+
+-- Enforce balanced journals in PostgreSQL itself, even if a future code path bypasses the API.
+CREATE OR REPLACE FUNCTION hs_assert_journal_balanced() RETURNS trigger AS $$
+DECLARE
+  target_id uuid;
+  line_count integer;
+  debit_total numeric(18,2);
+  credit_total numeric(18,2);
+BEGIN
+  target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.journal_id ELSE NEW.journal_id END;
+  SELECT count(*), COALESCE(sum(debit),0), COALESCE(sum(credit),0)
+    INTO line_count,debit_total,credit_total
+    FROM hs_journal_lines WHERE journal_id=target_id;
+  IF line_count < 2 OR debit_total <= 0 OR debit_total <> credit_total THEN
+    RAISE EXCEPTION 'journal_not_balanced' USING ERRCODE = '23514';
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS hs_journal_lines_balance_check ON hs_journal_lines;
+CREATE CONSTRAINT TRIGGER hs_journal_lines_balance_check
+AFTER INSERT OR UPDATE OR DELETE ON hs_journal_lines
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION hs_assert_journal_balanced();
+
+DROP TRIGGER IF EXISTS hs_journals_balance_check ON hs_journals;
+CREATE CONSTRAINT TRIGGER hs_journals_balance_check
+AFTER INSERT ON hs_journals
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION hs_assert_journal_balanced();
