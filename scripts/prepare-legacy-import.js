@@ -21,7 +21,7 @@ function main() {
   const result = buildLegacyBatches(data, snapshotId);
   result.batches.forEach((records, index) => {
     const file = path.join(outputDir, 'batch-' + String(index + 1).padStart(3, '0') + '.json');
-    fs.writeFileSync(file, JSON.stringify({ records }, null, 2), { flag: 'wx' });
+    fs.writeFileSync(file, JSON.stringify({ records }), { flag: 'wx' });
   });
   const summary = {
     snapshotId: result.snapshotId,
@@ -29,6 +29,9 @@ function main() {
     batchCount: result.batches.length,
     countsByCollection: result.counts,
     skippedCollections: result.skippedCollections,
+    skippedKeys: result.skippedKeys,
+    maxBatchBytes: result.maxBatchBytes,
+    excludedTopLevelSections: ['users', 'audit'].filter(key => Object.prototype.hasOwnProperty.call(backup, key)),
     warning: 'Preparation only: inspect this report and retain the original backup. No network request or database write was made.'
   };
   fs.writeFileSync(path.join(outputDir, 'manifest.json'), JSON.stringify(summary, null, 2), { flag: 'wx' });
