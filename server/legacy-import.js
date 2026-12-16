@@ -20,4 +20,30 @@ function legacyUuid(collection, legacyId) {
   return hex.slice(0,8) + '-' + hex.slice(8,12) + '-' + hex.slice(12,16) + '-' + hex.slice(16,20) + '-' + hex.slice(20);
 }
 
-module.exports = { legacyUuid };
+function buildLegacyBatches(data, snapshotId, batchSize = 250) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new TypeError('backup data must be an object');
+  if (typeof snapshotId !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(snapshotId)) throw new TypeError('snapshotId must be a stable safe identifier');
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 250) throw new TypeError('batchSize must be between 1 and 250');
+  const { allowedCollection } = require('./policy');
+  const records = [], skippedCollections = [];
+  const counts = {};
+  for (const collection of Object.keys(data).sort()) {
+    const rows = data[collection];
+    if (!allowedCollection(collection) || !Array.isArray(rows)) {
+      if (Array.isArray(rows) && rows.length) skippedCollections.push({ collection, count: rows.length });
+      continue;
+    }
+    counts[collection] = rows.length;
+    rows.forEach((record, index) => {
+      if (!record || typeof record !== 'object' || Array.isArray(record)) {
+        throw new TypeError('invalid record at ' + collection + '[' + index + ']');
+      }
+      records.push({ collection, legacyId: snapshotId + ':' + collection + ':' + index, data: record });
+    });
+  }
+  const batches = [];
+  for (let i = 0; i < records.length; i += batchSize) batches.push(records.slice(i, i + batchSize));
+  return { batches, counts, skippedCollections, total: records.length, snapshotId };
+}
+
+module.exports = { legacyUuid, buildLegacyBatches };
