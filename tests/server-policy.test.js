@@ -36,11 +36,13 @@ test('per-user overrides are honored and write/delete require read', () => {
   const user = { role: 'accountant', permissions: {
     projects: { r: true, w: false, d: false },
     employees: { r: false, w: true, d: true },
-    clients: { r: true, w: true, d: true }
+    clients: { r: true, w: true, d: true },
+    clientPayments: { r: true }
   }};
   assert.equal(can(user, 'projects', 'r'), true);
   assert.equal(can(user, 'projects', 'w'), false);
   assert.equal(can(user, 'employees', 'w'), false);
   assert.equal(can(user, 'employees', 'd'), false);
   assert.equal(can(user, 'clients', 'd'), true);
+  assert.equal(can(user, 'clientPayments', 'w'), false, 'partial custom rules must not inherit role write access');
 });
