@@ -613,8 +613,8 @@ app.post('/api/v1/accounting/sources/expenses/:id/post', checkOrigin, writeLimit
       [[j.lines[0].accountCode, j.lines[1].accountCode]]
     );
     if (accounts.rowCount !== 2 ||
-        accounts.find(a => a.code === j.lines[0].accountCode)?.account_type !== 'expense' ||
-        accounts.find(a => a.code === j.lines[1].accountCode)?.account_type !== 'asset') {
+        accounts.rows.find(a => a.code === j.lines[0].accountCode)?.account_type !== 'expense' ||
+        accounts.rows.find(a => a.code === j.lines[1].accountCode)?.account_type !== 'asset') {
       await client.query('ROLLBACK');
       return fail(res, 400, 'expense_accounts_must_be_active_expense_and_asset');
     }
