@@ -1,4 +1,4 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SEQUENCE IF NOT EXISTS hs_record_change_seq;
 
 CREATE TABLE IF NOT EXISTS hs_users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS hs_records (
   record_id uuid NOT NULL,
   payload jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
   version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+  change_seq bigint NOT NULL DEFAULT nextval('hs_record_change_seq'),
   created_by uuid REFERENCES hs_users(id),
   updated_by uuid REFERENCES hs_users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -35,7 +36,7 @@ CREATE TABLE IF NOT EXISTS hs_records (
   deleted_at timestamptz,
   PRIMARY KEY (collection, record_id)
 );
-CREATE INDEX IF NOT EXISTS hs_records_updated_idx ON hs_records(collection, updated_at, record_id);
+CREATE INDEX IF NOT EXISTS hs_records_updated_idx ON hs_records(collection, change_seq);
 
 CREATE TABLE IF NOT EXISTS hs_audit (
   id bigserial PRIMARY KEY,
