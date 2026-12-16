@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -205,4 +205,45 @@ test('cheque settlement rejects un-settled, invalid amount/date, missing party, 
   assert.equal(buildChequeSettlementJournal({ ...base, status: 'تم الصرف', settlementDate: '2026-02-30' }).error, 'invalid_cheque_settlement_date');
   assert.equal(buildChequeSettlementJournal({ ...base, status: 'تم الصرف', party: '' }).error, 'invalid_cheque_identity');
   assert.equal(buildChequeSettlementJournal({ ...base, status: 'تم الصرف', counterAccount: '1010' }).error, 'invalid_cheque_accounts');
+});
+
+test('returned incoming cheque builds an exact reversal of the original settlement', () => {
+  const result = buildReturnedChequeReversalJournal(
+    { status: 'مرتد', number: 'CH-200', returnDate: '2026-12-16' },
+    [
+      { account_code: '1010', debit: '1500.25', credit: '0.00', memo: 'تحصيل شيك' },
+      { account_code: '1100', debit: '0.00', credit: '1500.25', memo: 'تحصيل شيك' }
+    ]
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.journal.date, '2026-12-16');
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '1010', debitCents: 0, creditCents: 150025, memo: 'عكس: تحصيل شيك' },
+    { accountCode: '1100', debitCents: 150025, creditCents: 0, memo: 'عكس: تحصيل شيك' }
+  ]);
+});
+test('returned outgoing cheque builds an exact reversal of the original payment', () => {
+  const result = buildReturnedChequeReversalJournal(
+    { status: 'مرتد', number: 'CH-201', returnDate: '2026-12-16' },
+    [
+      { account_code: '2000', debit: '800.00', credit: '0.00', memo: 'صرف شيك' },
+      { account_code: '1010', debit: '0.00', credit: '800.00', memo: 'صرف شيك' }
+    ]
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '2000', debitCents: 0, creditCents: 80000, memo: 'عكس: صرف شيك' },
+    { accountCode: '1010', debitCents: 80000, creditCents: 0, memo: 'عكس: صرف شيك' }
+  ]);
+});
+test('returned cheque reversal rejects invalid status/date and malformed original journal', () => {
+  const record = { status: 'مستحق', number: 'CH-202', returnDate: '2026-12-16' };
+  const lines = [
+    { account_code: '1010', debit: '100.00', credit: '0.00' },
+    { account_code: '1100', debit: '0.00', credit: '100.00' }
+  ];
+  assert.equal(buildReturnedChequeReversalJournal(record, lines).error, 'cheque_not_returned');
+  assert.equal(buildReturnedChequeReversalJournal({ ...record, status: 'مرتد', returnDate: '2026-02-30' }, lines).error, 'invalid_cheque_return_date');
+  assert.equal(buildReturnedChequeReversalJournal({ ...record, status: 'مرتد' }, []).error, 'cheque_settlement_journal_missing');
+  assert.equal(buildReturnedChequeReversalJournal({ ...record, status: 'مرتد' }, [{ account_code: '1010', debit: '10', credit: '10' }, lines[1]]).error, 'invalid_cheque_original_line');
 });
