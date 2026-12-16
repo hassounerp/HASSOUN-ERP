@@ -17,6 +17,14 @@ test('Electron IPC handlers enforce the trusted renderer boundary', () => {
   }
   assert.ok(source.includes('safeStorage.encryptString(token)'));
   assert.ok(source.includes('safeStorage.decryptString(fs.readFileSync(apiTokenFile()))'));
+  assert.match(source, /require\('electron-updater'\)/);
+  assert.match(source, /autoUpdater\.autoDownload = false/);
+  assert.match(source, /PORTABLE_EXECUTABLE_DIR/);
+  assert.match(source, /فحص تحديثات البرنامج/);
+  assert.match(source, /quitAndInstall\(false, true\)/);
+  assert.match(source, /بيانات البرنامج ونسخه الاحتياطية/);
+  const updaterPkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  assert.ok(updaterPkg.dependencies['electron-updater'], 'packaged app must include the updater runtime');
 });
 
 
