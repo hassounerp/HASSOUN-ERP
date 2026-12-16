@@ -151,6 +151,22 @@ function buildClientReceiptJournal(record) {
   };
 }
 
+function buildTransferJournal(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_transfer' };
+  if (!validDate(record.date)) return { ok: false, error: 'invalid_transfer_date' };
+  const amountCents = toCents(record.amount);
+  if (amountCents === null || amountCents <= 0) return { ok: false, error: 'invalid_transfer_amount' };
+  const fromAccount = typeof record.fromAccount === 'string' ? record.fromAccount.trim() : '';
+  const toAccount = typeof record.toAccount === 'string' ? record.toAccount.trim() : '';
+  if (!/^[0-9A-Za-z._-]{2,30}$/.test(fromAccount) || !/^[0-9A-Za-z._-]{2,30}$/.test(toAccount) || fromAccount === toAccount) return { ok: false, error: 'invalid_transfer_accounts' };
+  const amount = String(Math.floor(amountCents / 100)) + '.' + String(amountCents % 100).padStart(2, '0');
+  const notes = typeof record.notes === 'string' ? record.notes.trim() : '';
+  return { ok: true, journal: { date: record.date, description: ('تحويل بين حسابات الخزينة والبنوك' + (notes ? ' - ' + notes : '')).slice(0, 500), reference: '', lines: [
+    { accountCode: toAccount, debit: amount, credit: '0' },
+    { accountCode: fromAccount, debit: '0', credit: amount }
+  ] } };
+}
+
 function buildPurchaseJournal(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_purchase' };
   if (!validDate(record.date)) return { ok: false, error: 'invalid_purchase_date' };
@@ -256,4 +272,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, summarizeBalanceSheet };
