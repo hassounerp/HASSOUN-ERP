@@ -15,4 +15,5 @@ test('first local administrator must be created explicitly with a strong passwor
   assert.match(html, /password\.length<12/);
   assert.match(html, /password!==confirm/);
   assert.match(html, /ليس حساباً سحابياً مشتركاً/);
+  assert.ok(html.includes("const lm=t=>document.getElementById('lm').textContent=t;"), 'validation messages must be displayed');
 });
