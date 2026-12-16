@@ -19,7 +19,8 @@
     "server:bootstrap": "node server/bootstrap-admin.js",
     "migration:prepare": "node scripts/prepare-legacy-import.js",
     "migration:verify": "node scripts/verify-legacy-import.js",
-    "test:server": "node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js tests/accounting.test.js"
+    "test:server": "node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js tests/accounting.test.js",
+    "test:db": "node --test tests/accounting-db.test.js"
   },
   "devDependencies": {
     "electron": "45.7.0",
