@@ -10,9 +10,11 @@ function migrationHelper() {
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
   const setMatch = html.match(/const LEGACY_COLLECTIONS=new Set\((\[[^;]+\])\);/);
   assert.ok(setMatch, 'renderer migration allowlist must exist');
+  const bytesMatch = html.match(/function legacyUtf8Bytes\(value\)\{[^\n]+\}/);
+  assert.ok(bytesMatch, 'renderer UTF-8 byte counter must exist');
   const functionMatch = html.match(/function buildLegacyImportBatches\(data,snapshotId\)\{([\s\S]*?)\n\}\n(?:document\.addEventListener|function legacyMigrationStatus)/);
   assert.ok(functionMatch, 'renderer migration batch builder must exist');
-  const source = 'const LEGACY_COLLECTIONS = new Set(' + setMatch[1] + ');\n' +
+  const source = 'const LEGACY_COLLECTIONS = new Set(' + setMatch[1] + ');\n' + bytesMatch[0] + '\n' +
     'function buildLegacyImportBatches(data,snapshotId){' + functionMatch[1] + '}\n' +
     'globalThis.buildLegacyImportBatches = buildLegacyImportBatches;';
   const context = { TextEncoder };
