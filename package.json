@@ -64,7 +64,15 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "perMachine": false
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "hassounerp",
+        "repo": "HASSOUN-ERP",
+        "releaseType": "release"
+      }
+    ]
   },
   "optionalDependencies": {
     "sql.js": "^1.10.3"
