@@ -12,6 +12,21 @@ function toCents(value) {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
+function toBigCents(value) {
+  const raw = String(value).trim();
+  const match = /^(-?)(?:0|[1-9]\\d{0,15})(?:\\.(\\d{1,2}))?$/.exec(raw);
+  if (!match) return null;
+  const unsigned = raw.replace(/^-/, '');
+  const [whole, fraction = ''] = unsigned.split('.');
+  const cents = BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2));
+  return match[1] ? -cents : cents;
+}
+function formatBigCents(cents) {
+  const negative = cents < 0n;
+  const absolute = negative ? -cents : cents;
+  return (negative ? '-' : '') + (absolute / 100n).toString() + '.' + (absolute % 100n).toString().padStart(2, '0');
+}
+
 function validDate(value) {
   if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
   const d = new Date(value + 'T00:00:00.000Z');
@@ -65,4 +80,4 @@ function validateJournal(input) {
   return { ok: true, journal: { date, description, reference: typeof input.reference === 'string' ? input.reference.trim().slice(0, 100) : '', lines, totalCents: debit } };
 }
 
-module.exports = { ACCOUNT_TYPES, toCents, validDate, validateAccount, validatePeriod, validateJournal };
+module.exports = { ACCOUNT_TYPES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validatePeriod, validateJournal };
