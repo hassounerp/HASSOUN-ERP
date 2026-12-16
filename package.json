@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.2.5",
-  "description": "HASSOUN ERP 11.2.5 - first-run administrator setup and central login restored",
+  "version": "11.3.0",
+  "description": "HASSOUN ERP 11.3.0 - central administrator user management",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
@@ -10,7 +10,7 @@
     "dist": "electron-builder --win --publish never",
     "test:store": "node tests/local-store.test.js",
     "test:permissions": "node tests/permissions.test.js",
-    "test": "node tests/local-auth-bootstrap.test.js && node tests/electron-ipc-security.test.js && node --test tests/api-transport.test.js && node tests/local-store.test.js && node --test tests/renderer-recovery.test.js && node tests/permissions.test.js && node tests/backup-crypt.test.js && node --no-warnings tests/sqlite-store.test.js && node tests/version-sync.test.js && node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js && node --test tests/ui-syntax.test.js tests/legacy-migration-ui.test.js && node --test tests/accounting.test.js && node --test tests/central-sync.test.js",
+    "test": "node tests/local-auth-bootstrap.test.js && node --test tests/central-admin-ui.test.js && node tests/electron-ipc-security.test.js && node --test tests/api-transport.test.js && node tests/local-store.test.js && node --test tests/renderer-recovery.test.js && node tests/permissions.test.js && node tests/backup-crypt.test.js && node --no-warnings tests/sqlite-store.test.js && node tests/version-sync.test.js && node --test tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js && node --test tests/ui-syntax.test.js tests/legacy-migration-ui.test.js && node --test tests/accounting.test.js && node --test tests/central-sync.test.js",
     "test:crypt": "node tests/backup-crypt.test.js",
     "test:sqlite": "node --no-warnings tests/sqlite-store.test.js",
     "test:ui": "python tests/ui/run_all.py",
