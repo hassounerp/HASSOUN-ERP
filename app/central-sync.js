@@ -36,7 +36,7 @@
     });
     const records = new Map(collections.map(name => [name, new Map()]));
     const cursors = new Map(collections.map(name => [name, 0]));
-    const busy = new Set();
+    const inflightPulls = new Map();
 
     function collectionMap(name) {
       const map = records.get(name);
@@ -62,29 +62,38 @@
 
     async function pullCollection(name) {
       collectionMap(name);
-      let cursor = cursors.get(name) || 0;
-      let pages = 0;
-      while (true) {
-        if (++pages > 100000) throw new SyncError('sync_page_limit_exceeded');
-        const path = '/api/v1/records/' + encodeURIComponent(name) +
-          '?after=' + encodeURIComponent(String(cursor)) + '&limit=' + pageSize;
-        const response = await options.request(path, 'GET');
-        if (!isObject(response) || !Array.isArray(response.records) ||
-            !Number.isSafeInteger(response.nextCursor) || response.nextCursor < cursor) {
-          throw new SyncError('invalid_sync_page');
+      if (inflightPulls.has(name)) return inflightPulls.get(name);
+      const task = (async () => {
+        let cursor = cursors.get(name) || 0;
+        let pages = 0;
+        while (true) {
+          if (++pages > 100000) throw new SyncError('sync_page_limit_exceeded');
+          const path = '/api/v1/records/' + encodeURIComponent(name) +
+            '?after=' + encodeURIComponent(String(cursor)) + '&limit=' + pageSize;
+          const response = await options.request(path, 'GET');
+          if (!isObject(response) || !Array.isArray(response.records) ||
+              !Number.isSafeInteger(response.nextCursor) || response.nextCursor < cursor) {
+            throw new SyncError('invalid_sync_page');
+          }
+          for (const item of response.records) applyRemote(name, item);
+          const next = response.nextCursor;
+          if (response.records.length && next <= cursor) throw new SyncError('sync_cursor_did_not_advance');
+          cursor = next;
+          cursors.set(name, cursor);
+          if (response.records.length < pageSize) break;
         }
-        for (const item of response.records) applyRemote(name, item);
-        const next = response.nextCursor;
-        if (response.records.length && next <= cursor) throw new SyncError('sync_cursor_did_not_advance');
-        cursor = next;
-        cursors.set(name, cursor);
-        if (response.records.length < pageSize) break;
+        return cursor;
+      })();
+      inflightPulls.set(name, task);
+      try {
+        return await task;
+      } finally {
+        if (inflightPulls.get(name) === task) inflightPulls.delete(name);
       }
-      return cursor;
     }
 
     async function pullAll() {
-      for (const name of collections) await pullCollection(name);
+      await Promise.all(collections.map(name => pullCollection(name)));
       return snapshot();
     }
 
