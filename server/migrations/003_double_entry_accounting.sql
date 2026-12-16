@@ -31,10 +31,12 @@ CREATE TABLE IF NOT EXISTS hs_journals (
   journal_date date NOT NULL,
   description text NOT NULL CHECK (length(trim(description)) BETWEEN 2 AND 500),
   reference text NOT NULL DEFAULT '',
+  reversal_of uuid UNIQUE REFERENCES hs_journals(id) ON DELETE RESTRICT,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','posted')),
   total numeric(18,2) NOT NULL CHECK (total > 0),
   created_by uuid REFERENCES hs_users(id),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (reversal_of IS NULL OR reversal_of <> id)
 );
 CREATE INDEX IF NOT EXISTS hs_journals_date_idx ON hs_journals(journal_date DESC,journal_no DESC);
 CREATE INDEX IF NOT EXISTS hs_journals_period_idx ON hs_journals(period_id,journal_no);
@@ -69,6 +71,7 @@ BEGIN
        OR NEW.journal_date IS DISTINCT FROM OLD.journal_date
        OR NEW.description IS DISTINCT FROM OLD.description
        OR NEW.reference IS DISTINCT FROM OLD.reference
+       OR NEW.reversal_of IS DISTINCT FROM OLD.reversal_of
        OR NEW.total IS DISTINCT FROM OLD.total
        OR NEW.created_by IS DISTINCT FROM OLD.created_by
        OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
