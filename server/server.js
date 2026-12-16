@@ -981,6 +981,57 @@ app.post('/api/v1/accounting/sources/subcontractor-payments/:id/post', checkOrig
   } finally { if(client)client.release(); }
 });
 
+
+async function postApprovedCertificate(req, res, next, config) {
+  if (!canAccount(req, 'w') || !can(req.user, config.collection, 'w')) return fail(res, 403, 'forbidden');
+  if (!isUuid(req.params.id)) return fail(res, 400, 'invalid_id');
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const source = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [config.collection, req.params.id]);
+    if (!source.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'journal_source_not_found'); }
+    const existing = await client.query('SELECT id,journal_no,journal_date,description,total::text,source_module,source_record_id FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [config.module, req.params.id]);
+    if (existing.rowCount) { await client.query('COMMIT'); return res.json({ journal: existing.rows[0], posted: true, alreadyPosted: true }); }
+    const built = config.builder(source.rows[0].payload);
+    if (!built.ok) { await client.query('ROLLBACK'); return fail(res, 400, built.error); }
+    const checked = accounting.validateJournal(built.journal);
+    if (!checked.ok) { await client.query('ROLLBACK'); return fail(res, 400, checked.error); }
+    const j = checked.journal;
+    const codes = [...new Set(j.lines.map(line => line.accountCode))];
+    const accounts = await client.query('SELECT code,account_type FROM hs_accounts WHERE code=ANY($1::text[]) AND is_active=true', [codes]);
+    const types = new Map(accounts.rows.map(row => [row.code, row.account_type]));
+    if (accounts.rowCount !== codes.length || types.get(j.lines[0].accountCode) !== built.expectedTypes.debit || types.get(j.lines[1].accountCode) !== built.expectedTypes.credit) {
+      await client.query('ROLLBACK'); return fail(res, 400, config.accountError);
+    }
+    const period = await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE', [j.date]);
+    if (!period.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'accounting_period_missing'); }
+    if (period.rows[0].is_closed) { await client.query('ROLLBACK'); return fail(res, 409, 'accounting_period_closed'); }
+    const head = await client.query('INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by,source_module,source_record_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at,source_module,source_record_id',
+      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id,config.module,req.params.id]);
+    for (let i=0;i<j.lines.length;i++) {
+      const line=j.lines[i];
+      await client.query('INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit,memo) VALUES($1,$2,$3,$4,$5,$6)', [head.rows[0].id,i+1,line.accountCode,centsText(line.debitCents),centsText(line.creditCents),line.memo]);
+    }
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [head.rows[0].id]);
+    await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id,details) VALUES($1,$2,$3,$4,$5)', [req.user.id,config.auditAction,config.collection,req.params.id,{journalId:head.rows[0].id,journalNo:head.rows[0].journal_no,total:centsText(j.totalCents)}]);
+    await client.query('COMMIT');
+    return res.status(201).json({journal:{...head.rows[0],lines:j.lines.length},posted:true,alreadyPosted:false});
+  } catch (error) {
+    if (client) try { await client.query('ROLLBACK'); } catch (_) {}
+    if (error.code==='23505' && error.constraint==='hs_journals_source_identity_uidx') {
+      const existing = await pool.query('SELECT id,journal_no,journal_date,description,total::text,source_module,source_record_id FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [config.module,req.params.id]);
+      if (existing.rowCount) return res.json({journal:existing.rows[0],posted:true,alreadyPosted:true});
+      return fail(res,409,'journal_source_already_posted');
+    }
+    return next(error);
+  } finally { if (client) client.release(); }
+}
+app.post('/api/v1/accounting/sources/client-certificates/:id/post', checkOrigin, writeLimiter, currentSession, (req,res,next) =>
+  postApprovedCertificate(req,res,next,{collection:'clientCertificates',module:'client_certificates',builder:accounting.buildClientCertificateJournal,accountError:'client_certificate_accounts_must_be_active_asset_and_revenue',auditAction:'client_certificate_auto_post'}));
+app.post('/api/v1/accounting/sources/subcontract-certificates/:id/post', checkOrigin, writeLimiter, currentSession, (req,res,next) =>
+  postApprovedCertificate(req,res,next,{collection:'subcontractCertificates',module:'subcontract_certificates',builder:accounting.buildSubcontractCertificateJournal,accountError:'subcontract_certificate_accounts_must_be_active_expense_and_liability',auditAction:'subcontract_certificate_auto_post'});
+
 app.post('/api/v1/accounting/sources/cheques/:id/settle', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   if (!canAccount(req, 'w') || !can(req.user, 'cheques', 'w')) return fail(res, 403, 'forbidden');
   if (!isUuid(req.params.id)) return fail(res, 400, 'invalid_id');
