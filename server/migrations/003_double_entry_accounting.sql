@@ -82,7 +82,8 @@ BEGIN
   IF parent_status IS NULL OR parent_status = 'posted' THEN
     RAISE EXCEPTION 'posted_journal_is_immutable' USING ERRCODE = '55000';
   END IF;
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
