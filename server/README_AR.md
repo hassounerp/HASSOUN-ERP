@@ -23,13 +23,13 @@
 - `POST /api/v1/auth/login`
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/auth/me`
-- `GET /api/v1/records/:collection`
+- `GET /api/v1/records/:collection?after=0&limit=200` — مزامنة تدريجية بمؤشر رقمي متزايد؛ احفظ `nextCursor` للطلب التالي.
 - `POST /api/v1/records/:collection` — إنشاء، أو تحديث مع `If-Match: <version>`
 - `DELETE /api/v1/records/:collection/:id` — حذف منطقي مع `If-Match`
-- `GET/POST /api/v1/users` و`PATCH /api/v1/users/:id` — للمدير
+- `GET/POST /api/v1/users` و`PATCH /api/v1/users/:id` و`POST /api/v1/users/:id/password` — للمدير
 - `GET /api/v1/audit` — للمدير
 
-الجلسة تحفظ في Cookie من نوع HttpOnly وSecure في الإنتاج وSameSite=Strict. كلمات المرور تخزن بمشتق scrypt، والرمز الخام للجلسة لا يخزن في قاعدة البيانات. صلاحيات القراءة/الكتابة/الحذف تفرض على الخادم. التعديلات تستخدم رقم إصدار لمنع الكتابة فوق تعديل موظف آخر. الحذف منطقي للحفاظ على سجل المزامنة.
+الجلسة تحفظ في Cookie من نوع HttpOnly وSecure في الإنتاج وSameSite=Strict. كلمات المرور تخزن بمشتق scrypt، والرمز الخام للجلسة لا يخزن في قاعدة البيانات. صلاحيات القراءة/الكتابة/الحذف تفرض على الخادم. التعديلات تستخدم رقم إصدار لمنع الكتابة فوق تعديل موظف آخر. الحذف منطقي للحفاظ على سجل المزامنة. مؤشر المزامنة مستقل ومتزايد لتجنب فقد تحديثات لها نفس الطابع الزمني.
 
 ## إعداد الإنتاج
 - اضبط `NODE_ENV=production` و`APP_ORIGIN=https://اسم-النطاق` و`DATABASE_URL` و`TRUST_PROXY=true` عند وجود reverse proxy موثوق.
