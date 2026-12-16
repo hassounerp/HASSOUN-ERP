@@ -116,3 +116,47 @@ test('rejects malformed pages and cursor regressions', async () => {
   const sync = createCentralSync({ collections: ['clients'], request: async () => ({ records: [], nextCursor: -1 }) });
   await assert.rejects(sync.pullCollection('clients'), e => e.code === 'invalid_sync_page');
 });
+
+
+test('coalesces overlapping pulls for the same collection', async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async () => {
+      calls++;
+      await gate;
+      return { records: [{ id: id1, data: { name: 'A' }, version: 1, cursor: 1 }], nextCursor: 1 };
+    }
+  });
+  const first = sync.pullCollection('clients');
+  const second = sync.pullCollection('clients');
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  release();
+  await Promise.all([first, second]);
+  assert.equal(sync.snapshot().clients.length, 1);
+  assert.equal(sync.getCursor('clients'), 1);
+});
+
+test('pullAll starts collection refreshes concurrently', async () => {
+  const started = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const sync = createCentralSync({
+    collections: ['clients', 'projects', 'suppliers'],
+    request: async path => {
+      started.push(path.split('?')[0]);
+      if (started.length === 3) release();
+      await gate;
+      return { records: [], nextCursor: 0 };
+    }
+  });
+  await sync.pullAll();
+  assert.deepEqual(started.sort(), [
+    '/api/v1/records/clients',
+    '/api/v1/records/projects',
+    '/api/v1/records/suppliers'
+  ]);
+});
