@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -177,4 +177,32 @@ test('treasury transfer debits destination and credits source without changing t
   assert.equal(buildTransferJournal({ date: '2026-12-16', amount: 0, fromAccount: '1000', toAccount: '1010' }).error, 'invalid_transfer_amount');
   assert.equal(buildTransferJournal({ date: '2026-02-30', amount: 10, fromAccount: '1000', toAccount: '1010' }).error, 'invalid_transfer_date');
   assert.equal(buildTransferJournal({ date: '2026-12-16', amount: 10, fromAccount: '1000', toAccount: '1000' }).error, 'invalid_transfer_accounts');
+});
+
+test('incoming cheque settlement debits bank and credits selected receivable asset', () => {
+  const result = buildChequeSettlementJournal({ direction: 'وارد', status: 'تم الصرف', number: 'CH-100', party: 'عميل', amount: '1500.25', settlementDate: '2026-12-16', bankAccount: '1010', counterAccount: '1100' });
+  assert.equal(result.ok, true);
+  assert.equal(result.journal.date, '2026-12-16');
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '1010', debit: '1500.25', credit: '0' },
+    { accountCode: '1100', debit: '0', credit: '1500.25' }
+  ]);
+  assert.deepEqual(result.expectedTypes, { debit: 'asset', credit: 'asset' });
+});
+test('outgoing cheque settlement debits selected payable and credits bank', () => {
+  const result = buildChequeSettlementJournal({ direction: 'صادر', status: 'تم الصرف', number: 'CH-101', party: 'مورد', amount: '800', settlementDate: '2026-12-16', bankAccount: '1010', counterAccount: '2000' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '2000', debit: '800.00', credit: '0' },
+    { accountCode: '1010', debit: '0', credit: '800.00' }
+  ]);
+  assert.deepEqual(result.expectedTypes, { debit: 'liability', credit: 'asset' });
+});
+test('cheque settlement rejects un-settled, invalid amount/date, missing party, and same accounts', () => {
+  const base = { direction: 'وارد', status: 'مستحق', number: 'CH-1', party: 'عميل', amount: 10, settlementDate: '2026-12-16', bankAccount: '1010', counterAccount: '1100' };
+  assert.equal(buildChequeSettlementJournal(base).error, 'cheque_not_settled');
+  assert.equal(buildChequeSettlementJournal({ ...base, status: 'تم الصرف', amount: 0 }).error, 'invalid_cheque_amount');
+  assert.equal(buildChequeSettlementJournal({ ...base, status: 'تم الصرف', settlementDate: '2026-02-30' }).error, 'invalid_cheque_settlement_date');
+  assert.equal(buildChequeSettlementJournal({ ...base, status: 'تم الصرف', party: '' }).error, 'invalid_cheque_identity');
+  assert.equal(buildChequeSettlementJournal({ ...base, status: 'تم الصرف', counterAccount: '1010' }).error, 'invalid_cheque_accounts');
 });
