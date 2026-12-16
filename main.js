@@ -5,17 +5,48 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const bc = require('./backupcrypt');
 const sqlstore = require('./sqlstore');
-const { autoUpdater } = require('electron-updater');
-
-autoUpdater.autoDownload = false;
-autoUpdater.autoInstallOnAppQuit = false;
-autoUpdater.allowPrerelease = false;
-
+let autoUpdater = null;
 let updateCheckInFlight = false;
 let manualUpdateCheckPending = false;
 function updateDialog(options) {
   if (win && !win.isDestroyed()) return dialog.showMessageBox(win, options);
   return dialog.showMessageBox(options);
+}
+function initializeAutoUpdater() {
+  if (autoUpdater) return autoUpdater;
+  autoUpdater = require('electron-updater').autoUpdater;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowPrerelease = false;
+  autoUpdater.on('update-available', async info => {
+    const choice = await updateDialog({
+      type: 'info', buttons: ['تنزيل التحديث', 'لاحقًا'], defaultId: 0, cancelId: 1,
+      message: 'يتوفر تحديث جديد لبرنامج HASSOUN ERP',
+      detail: 'الإصدار الجديد: ' + info.version + '\nسيتم الاحتفاظ ببيانات البرنامج ونسخه الاحتياطية.'
+    });
+    if (choice.response === 0) {
+      try { await autoUpdater.downloadUpdate(); }
+      catch (_) { await updateDialog({ type: 'warning', buttons: ['حسنًا'], message: 'تعذر تنزيل التحديث. يمكنك المحاولة لاحقًا من قائمة ملف.' }); }
+    }
+  });
+  autoUpdater.on('update-not-available', async () => {
+    if (manualUpdateCheckPending) {
+      manualUpdateCheckPending = false;
+      await updateDialog({ type: 'info', buttons: ['حسنًا'], message: 'البرنامج محدث بالفعل، لا توجد إصدارات أحدث.' });
+    }
+  });
+  autoUpdater.on('update-downloaded', async info => {
+    const choice = await updateDialog({
+      type: 'info', buttons: ['إعادة التشغيل والتحديث', 'عند إغلاق البرنامج'], defaultId: 0, cancelId: 1,
+      message: 'تم تنزيل تحديث HASSOUN ERP',
+      detail: 'الإصدار ' + info.version + ' جاهز للتثبيت. لن يتم حذف بياناتك أو النسخ الاحتياطية.'
+    });
+    if (choice.response === 0) autoUpdater.quitAndInstall(false, true);
+  });
+  autoUpdater.on('error', error => {
+    console.error('HASSOUN ERP updater error:', error && error.message ? error.message : error);
+  });
+  return autoUpdater;
 }
 async function checkForAppUpdates(manual = false) {
   if (!app.isPackaged || process.platform !== 'win32' || process.env.PORTABLE_EXECUTABLE_DIR) {
@@ -26,7 +57,7 @@ async function checkForAppUpdates(manual = false) {
   updateCheckInFlight = true;
   manualUpdateCheckPending = manual;
   try {
-    await autoUpdater.checkForUpdates();
+    await initializeAutoUpdater().checkForUpdates();
   } catch (_) {
     if (manual) await updateDialog({ type: 'warning', buttons: ['حسنًا'], message: 'تعذر الاتصال بخدمة التحديثات. حاول مرة أخرى لاحقًا.' });
     manualUpdateCheckPending = false;
@@ -34,34 +65,6 @@ async function checkForAppUpdates(manual = false) {
     updateCheckInFlight = false;
   }
 }
-autoUpdater.on('update-available', async info => {
-  const choice = await updateDialog({
-    type: 'info', buttons: ['تنزيل التحديث', 'لاحقًا'], defaultId: 0, cancelId: 1,
-    message: 'يتوفر تحديث جديد لبرنامج HASSOUN ERP',
-    detail: 'الإصدار الجديد: ' + info.version + '\nسيتم الاحتفاظ ببيانات البرنامج ونسخه الاحتياطية.'
-  });
-  if (choice.response === 0) {
-    try { await autoUpdater.downloadUpdate(); }
-    catch (_) { await updateDialog({ type: 'warning', buttons: ['حسنًا'], message: 'تعذر تنزيل التحديث. يمكنك المحاولة لاحقًا من قائمة ملف.' }); }
-  }
-});
-autoUpdater.on('update-not-available', async () => {
-  if (manualUpdateCheckPending) {
-    manualUpdateCheckPending = false;
-    await updateDialog({ type: 'info', buttons: ['حسنًا'], message: 'البرنامج محدث بالفعل، لا توجد إصدارات أحدث.' });
-  }
-});
-autoUpdater.on('update-downloaded', async info => {
-  const choice = await updateDialog({
-    type: 'info', buttons: ['إعادة التشغيل والتحديث', 'عند إغلاق البرنامج'], defaultId: 0, cancelId: 1,
-    message: 'تم تنزيل تحديث HASSOUN ERP',
-    detail: 'الإصدار ' + info.version + ' جاهز للتثبيت. لن يتم حذف بياناتك أو النسخ الاحتياطية.'
-  });
-  if (choice.response === 0) autoUpdater.quitAndInstall(false, true);
-});
-autoUpdater.on('error', error => {
-  console.error('HASSOUN ERP updater error:', error && error.message ? error.message : error);
-});
 
 // ---- Central API bridge: renderer never receives the session token ----
 const apiTransport = require('./api-transport');
