@@ -22,7 +22,7 @@ function validateAppOrigin(value) {
 
 function validateApiPath(value) {
   if (typeof value !== 'string' || value.length < API_PREFIX.length || value.length > 2048) throw new Error('invalid_api_path');
-  if (!value.startsWith(API_PREFIX) || value.startsWith('//') || value.includes('\\\\') || value.includes('#')) throw new Error('invalid_api_path');
+  if (!value.startsWith(API_PREFIX) || value.startsWith('//') || value.includes(String.fromCharCode(92)) || value.includes('#')) throw new Error('invalid_api_path');
   const rawPath = value.split('?')[0];
   if (/%2f|%5c|%2e/i.test(rawPath) || rawPath.split('/').some(part => part === '.' || part === '..')) throw new Error('invalid_api_path');
   let url;
@@ -62,7 +62,13 @@ function createApiTransport(options) {
     const route = validateApiPath(path);
     const headers = { Accept: 'application/json', Origin: appOrigin };
     const token = authenticated ? await getToken() : null;
-    if (authenticated && token) headers.Authorization = 'Bearer ' + token;
+    if (authenticated && token) {
+      if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) {
+        await clearToken();
+        throw new Error('invalid_stored_session');
+      }
+      headers.Authorization = 'Bearer ' + token;
+    }
     const init = { method, headers, redirect: 'error' };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
