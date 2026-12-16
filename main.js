@@ -12,6 +12,7 @@ autoUpdater.autoInstallOnAppQuit = false;
 autoUpdater.allowPrerelease = false;
 
 let updateCheckInFlight = false;
+let manualUpdateCheckPending = false;
 function updateDialog(options) {
   if (win && !win.isDestroyed()) return dialog.showMessageBox(win, options);
   return dialog.showMessageBox(options);
@@ -23,10 +24,12 @@ async function checkForAppUpdates(manual = false) {
   }
   if (updateCheckInFlight) return;
   updateCheckInFlight = true;
+  manualUpdateCheckPending = manual;
   try {
     await autoUpdater.checkForUpdates();
   } catch (_) {
     if (manual) await updateDialog({ type: 'warning', buttons: ['حسنًا'], message: 'تعذر الاتصال بخدمة التحديثات. حاول مرة أخرى لاحقًا.' });
+    manualUpdateCheckPending = false;
   } finally {
     updateCheckInFlight = false;
   }
@@ -43,7 +46,10 @@ autoUpdater.on('update-available', async info => {
   }
 });
 autoUpdater.on('update-not-available', async () => {
-  // The automatic startup check stays silent when the installed version is current.
+  if (manualUpdateCheckPending) {
+    manualUpdateCheckPending = false;
+    await updateDialog({ type: 'info', buttons: ['حسنًا'], message: 'البرنامج محدث بالفعل، لا توجد إصدارات أحدث.' });
+  }
 });
 autoUpdater.on('update-downloaded', async info => {
   const choice = await updateDialog({
