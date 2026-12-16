@@ -16,7 +16,8 @@ function main() {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Expected an HASSOUN ERP JSON backup containing a data object');
   const snapshotId = process.argv[3] || String(backup.created || '').replace(/[^A-Za-z0-9_.:-]/g, '-');
   if (!snapshotId) throw new Error('Backup has no created timestamp; pass an explicit stable snapshot-id');
-  const outputDir = path.resolve(process.argv[4] || path.join(path.dirname(backupPath), 'hassoun-import-' + snapshotId));
+  const safeFolderId = snapshotId.replace(/[^A-Za-z0-9_.-]/g, '-');
+  const outputDir = path.resolve(process.argv[4] || path.join(path.dirname(backupPath), 'hassoun-import-' + safeFolderId));
   fs.mkdirSync(outputDir, { recursive: true });
   const result = buildLegacyBatches(data, snapshotId);
   result.batches.forEach((records, index) => {
