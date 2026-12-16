@@ -96,10 +96,26 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
     assert.equal(count.rows[0].count, 2);
 
     // Draft journals may exist, but the database must refuse to close their period.
+    await client.query("INSERT INTO hs_accounts(code,name,account_type) VALUES('9900','Draft-only test account','asset')");
     const draft = await client.query(
       "INSERT INTO hs_journals(period_id,journal_date,description,total) VALUES($1,'2026-03-06','Draft before close','25.00') RETURNING id",
       [period.rows[0].id]
     );
+    await client.query(
+      "INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit) VALUES($1,1,'9900',25,0)",
+      [draft.rows[0].id]
+    );
+    const draftBalance = await client.query(`
+      SELECT a.code,
+        COALESCE(SUM(l.debit-l.credit) FILTER (WHERE j.id IS NOT NULL),0)::numeric(18,2)::text AS debit_net
+      FROM hs_accounts a
+      LEFT JOIN hs_journal_lines l ON l.account_code=a.code
+      LEFT JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted' AND j.journal_date<=$1
+      WHERE a.code='9900'
+      GROUP BY a.code
+    `, ['2026-12-31']);
+    assert.equal(draftBalance.rowCount, 1, 'account with draft-only activity must remain visible');
+    assert.equal(draftBalance.rows[0].debit_net, '0.00', 'draft activity must not affect posted balance');
     await assert.rejects(
       client.query(
         'UPDATE hs_accounting_periods SET is_closed=true,closed_by=$2,closed_at=now() WHERE id=$1',
