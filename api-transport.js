@@ -79,26 +79,27 @@ function createApiTransport(options) {
       error.status = response.status;
       throw error;
     }
-    return data;
+    return { body: data, headers: response.headers };
   }
 
   return Object.freeze({
     async login(username, password) {
       if (typeof username !== 'string' || !username.trim() || username.length > 80 ||
           typeof password !== 'string' || !password || password.length > 200) throw new Error('invalid_credentials');
-      const data = await send('/api/v1/auth/login', 'POST', { username: username.trim(), password }, false);
-      const token = extractSessionToken(data && data.headers);
+      const response = await send('/api/v1/auth/login', 'POST', { username: username.trim(), password }, false);
+      const token = extractSessionToken(response && response.headers);
       if (!token) throw new Error('session_cookie_missing');
       await setToken(token);
-      return data.body;
+      return response.body;
     },
     async request(path, method = 'GET', body) {
       const verb = String(method).toUpperCase();
       if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(verb)) throw new Error('invalid_http_method');
-      return send(path, verb, body, true);
+      const response = await send(path, verb, body, true);
+      return response.body;
     },
     async logout() {
-      try { return await send('/api/v1/auth/logout', 'POST', {}, true); }
+      try { const response = await send('/api/v1/auth/logout', 'POST', {}, true); return response.body; }
       finally { await clearToken(); }
     }
   });
