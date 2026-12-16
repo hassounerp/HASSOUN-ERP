@@ -70,6 +70,11 @@ function verifyLegacyBatches(manifest, batches, maxBatchBytes = 700 * 1024) {
   if (batches.length !== manifest.batchCount) throw new Error('batch_count_mismatch');
   const { allowedCollection } = require('./policy');
   const seen = new Set(), counts = {};
+  const expected = manifest.countsByCollection || {};
+  for (const [key, value] of Object.entries(expected)) {
+    if (!Number.isInteger(value) || value < 0) throw new Error('invalid_manifest_collection_count');
+    if (value === 0) counts[key] = 0;
+  }
   let total = 0;
   for (const batch of batches) {
     if (!Array.isArray(batch) || batch.length < 1 || batch.length > 250) throw new Error('invalid_batch_records');
@@ -87,7 +92,6 @@ function verifyLegacyBatches(manifest, batches, maxBatchBytes = 700 * 1024) {
     }
   }
   if (total !== manifest.totalRecords) throw new Error('manifest_total_mismatch');
-  const expected = manifest.countsByCollection || {};
   if (JSON.stringify(Object.fromEntries(Object.entries(counts).sort())) !== JSON.stringify(Object.fromEntries(Object.entries(expected).sort()))) {
     throw new Error('manifest_collection_counts_mismatch');
   }
