@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.1.0",
-  "description": "HASSOUN ERP v11.0 - treasury and bank accounts",
+  "version": "11.2.0",
+  "description": "HASSOUN ERP 11.2.0 - double-entry accounting foundation",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
