@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'u
 
 test('fresh installations do not receive a shared hard-coded administrator credential', () => {
   assert.doesNotMatch(html, /57587737eeb4cee0ee24c3bcb9838fc06fd27ead552926c0c8fd803e02bde71b/);
-  assert.match(html, /let users=jget\('hs_users',\[\]\);if\(!Array\.isArray\(users\)\)users=\[\];/);
+  assert.match(html, /let users=jget\('hs_users',\[\]\);if\(!Array\.isArray\(users\)\)users=\[\];/);\n  assert.match(html, /hasActiveLocalAdmin=users\.some/);\n  assert.match(html, /if\(!hasActiveLocalAdmin\)/);\n  assert.match(html, /Existing user records are preserved/);
 });
 
 test('first local administrator must be created explicitly with a strong password', () => {
