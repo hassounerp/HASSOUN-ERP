@@ -6,13 +6,14 @@ const rateLimit = require('express-rate-limit');
 const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
-const { can, allowedCollection } = require('./policy');
+const { can, allowedCollection, COLLECTIONS } = require('./policy');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
 const production = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT || 3000);
 const sessionHours = Number(process.env.SESSION_HOURS || 10);
+if (!Number.isInteger(sessionHours) || sessionHours < 1 || sessionHours > 720) throw new Error('SESSION_HOURS must be an integer between 1 and 720');
 const cookieName = 'hs_session';
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -34,6 +35,17 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHe
 const writeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
 
 function fail(res, status, code) { return res.status(status).json({ error: code }); }
+function validPermissions(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  for (const [collection, rule] of Object.entries(value)) {
+    if (!COLLECTIONS.has(collection) || !rule || typeof rule !== 'object' || Array.isArray(rule)) return false;
+    if (Object.keys(rule).some(key => !['r','w','d'].includes(key))) return false;
+    if (Object.values(rule).some(flag => typeof flag !== 'boolean')) return false;
+    if (rule.w && !rule.r) return false;
+    if (rule.d && (!rule.w || !rule.r)) return false;
+  }
+  return true;
+}
 function checkOrigin(req, res, next) {
   const origin = req.get('origin');
   const expected = process.env.APP_ORIGIN;
@@ -82,7 +94,7 @@ app.post('/api/v1/auth/login', checkOrigin, loginLimiter, async (req, res, next)
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!username || password.length < 1 || password.length > 200) return fail(res, 400, 'invalid_credentials');
     const q = await pool.query('SELECT id,username,password_salt,password_hash,role,permissions,is_active FROM hs_users WHERE username_norm=lower($1)', [username]);
-    if (!q.rowCount || !q.rows[0].is_active) return fail(res, 401, 'invalid_credentials');
+    if (!q.rowCount || !q.rows[0].is_active) { await scrypt(password, Buffer.alloc(16, 7), 64); return fail(res, 401, 'invalid_credentials'); }
     const user = q.rows[0];
     const actual = await scrypt(password, user.password_salt, 64);
     if (!crypto.timingSafeEqual(actual, user.password_hash)) return fail(res, 401, 'invalid_credentials');
@@ -110,7 +122,8 @@ app.get('/api/v1/records/:collection', currentSession, async (req, res, next) =>
     const collection = req.params.collection;
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
     if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
-    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
+    const requestedLimit = Number(req.query.limit);
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(500, requestedLimit) : 200;
     const after = req.query.after === undefined ? 0 : Number(req.query.after);
     if (!Number.isSafeInteger(after) || after < 0) return fail(res, 400, 'invalid_cursor');
     const q = await pool.query(
@@ -129,8 +142,9 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     const collection = req.params.collection;
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
     if (!can(req.user, collection, 'w')) return fail(res, 403, 'forbidden');
-    const id = req.body.id;
-    const data = req.body.data;
+    const body = req.body || {};
+    const id = body.id;
+    const data = body.data;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id || ''))) return fail(res, 400, 'invalid_id');
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'invalid_record');
     await client.query('BEGIN');
@@ -168,6 +182,7 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
     client = await pool.connect();
     const { collection, id } = req.params;
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return fail(res, 400, 'invalid_id');
     if (!can(req.user, collection, 'd')) return fail(res, 403, 'forbidden');
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
@@ -290,7 +305,7 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
     if (typeof username !== 'string' || !/^[\p{L}\p{N}_.-]{3,40}$/u.test(username.trim())) return fail(res, 400, 'invalid_username');
     if (typeof password !== 'string' || password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
     if (!['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
-    if (!permissions || typeof permissions !== 'object' || Array.isArray(permissions)) return fail(res, 400, 'invalid_permissions');
+    if (!validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
     const salt = crypto.randomBytes(16);
     const hash = await scrypt(password, salt, 64);
     const q = await pool.query('INSERT INTO hs_users(username,password_salt,password_hash,role,permissions) VALUES($1,$2,$3,$4,$5) RETURNING id,username,role,permissions,is_active', [username.trim(),salt,hash,role,permissions]);
@@ -305,7 +320,7 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
     if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
     const { role, permissions, isActive } = req.body || {};
     if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
-    if (permissions !== undefined && (!permissions || typeof permissions !== 'object' || Array.isArray(permissions))) return fail(res, 400, 'invalid_permissions');
+    if (permissions !== undefined && !validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
     if (isActive !== undefined && typeof isActive !== 'boolean') return fail(res, 400, 'invalid_active');
 
     await client.query('BEGIN');
