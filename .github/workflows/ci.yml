@@ -1,4 +1,8 @@
 name: HASSOUN ERP checks
+concurrency:
+  group: hassoun-erp-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, 'feat/**']
