@@ -28,3 +28,12 @@ test('Windows application package includes every required root storage module', 
     assert.ok(fs.existsSync(path.join(__dirname, '..', file)), `required root module must exist: ${file}`);
   }
 });
+
+
+test('server configuration is exposed in settings without claiming sync is active', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  assert.match(html, /id=\\"apiServerUrl\\"/);
+  assert.match(html, /configureApiServer\\(\\)/);
+  assert.match(html, /apiConfigSet\\(value\\)/);
+  assert.match(html, /لم يتم الاتصال أو مزامنة البيانات بعد/);
+});
