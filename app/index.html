@@ -669,6 +669,7 @@ function buildLegacyImportBatches(data,snapshotId){
  if(current.length)batches.push(current);
  return {batches,total:records.length,counts,skippedCollections,skippedKeys,snapshotId};
 }
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='legacyMigrationFile'){_legacyMigration=null;const report=document.getElementById('legacyMigrationReport');if(report)report.innerHTML='';legacyMigrationStatus('تم تغيير الملف؛ أعد فحص النسخة قبل المعاينة أو الاستيراد.')}});
 function legacyMigrationStatus(message,isError=false){
  const el=document.getElementById('legacyMigrationStatus');
  if(el){el.textContent=message;el.style.color=isError?'#b42318':'var(--muted,#64748b)'}
@@ -713,6 +714,7 @@ async function legacyMigrationPrepare(){
   const snapshotId=stamp.replace(/[^A-Za-z0-9_.:-]/g,'-').slice(0,100);
   if(!snapshotId)throw new Error('النسخة لا تحتوي تاريخ إنشاء ثابتًا؛ لا يمكن ضمان منع التكرار بأمان');
   _legacyMigration=buildLegacyImportBatches(backupData.data,snapshotId);
+  if(!_legacyMigration.total)throw new Error('لا توجد سجلات مسموح بنقلها في هذه النسخة؛ لم يتم إرسال أي بيانات');
   const excluded=_legacyMigration.skippedCollections.reduce((n,x)=>n+x.count,0);
   document.getElementById('legacyMigrationReport').innerHTML='<p><b>معرّف النسخة:</b> '+escH(snapshotId)+'</p><p><b>السجلات المجهزة:</b> '+_legacyMigration.total+' — <b>الدفعات:</b> '+_legacyMigration.batches.length+'</p><p><b>مجموعات مستبعدة:</b> '+excluded+' سجل — <b>مفاتيح غير مصفوفات:</b> '+_legacyMigration.skippedKeys.length+'</p><p><b>حسب المجموعة:</b> '+escH(Object.entries(_legacyMigration.counts).map(([k,v])=>k+': '+v).join(' | ')||'لا توجد سجلات')+'</p>';
   legacyMigrationStatus('تم فحص الملف محليًا فقط. لم يتم إرسال أي بيانات إلى الخادم. احتفظ بالنسخة الأصلية.');
