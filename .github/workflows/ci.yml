@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: node --check server/server.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js
+      - run: node --check server/server.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js && node --check scripts/verify-legacy-import.js
       - run: npm test
       - run: npm run test:server
   windows-build:
