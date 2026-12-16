@@ -11,8 +11,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm install
+      - name: Report dependency audit findings
+        run: npm audit --omit=dev --audit-level=high || true
       - run: node --check server/server.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js && node --check scripts/verify-legacy-import.js
       - run: npm test
       - run: npm run test:server
