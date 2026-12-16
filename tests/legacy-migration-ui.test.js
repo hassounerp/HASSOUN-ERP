@@ -43,15 +43,15 @@ test('legacy snapshot batches skip unknown collections and non-array metadata', 
   const { build } = migrationHelper();
   const result = build({ clients: [{ id: 1 }], privateStuff: [{ secret: true }], settings: { theme: 'dark' } }, 'snapshot-1');
   assert.equal(result.total, 1);
-  assert.deepEqual(result.skippedCollections.map(x => x.collection), ['privateStuff']);
-  assert.deepEqual(result.skippedKeys, ['settings']);
+  assert.deepEqual(Array.from(result.skippedCollections, x => x.collection), ['privateStuff']);
+  assert.deepEqual(Array.from(result.skippedKeys), ['settings']);
 });
 
 test('legacy snapshot batch builder rejects malformed snapshots and oversized records', () => {
   const { build } = migrationHelper();
   assert.throws(() => build([], 'snapshot-1'), /بيانات النسخة/);
   assert.throws(() => build({ clients: [{ value: 'x'.repeat(65536) }] }, 'snapshot-1'), /64KB/);
-  assert.throws(() => build({ clients: [] }, 'bad snapshot id'), /معرّف النسخة/);
+  assert.throws(() => build({ clients: [] }, 'bad snapshot id'), /معرّفها غير صالح/);
 });
 
 test('legacy snapshot batch payloads remain under the server 700KB request limit', () => {
