@@ -63,3 +63,11 @@ test('legacy snapshot batch payloads remain under the server 700KB request limit
     assert.ok(batch.length <= 250);
   }
 });
+
+test('central authenticated sessions are read-only until continuous sync is implemented', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  assert.match(html, /v11\.2\.3: prevent unsynchronized writes from central-login sessions/);
+  assert.match(html, /if\(AUTH_MODE==='server'&&act&&act!=='r'\)return false/);
+  assert.match(html, /if\(AUTH_MODE==='server'\)\{\s*toast\('الحساب المركزي للقراءة فقط حتى اكتمال المزامنة/);
+  assert.match(html, /المزامنة المستمرة بين الأجهزة لم تكتمل بعد/);
+});
