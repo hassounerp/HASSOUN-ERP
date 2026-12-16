@@ -181,6 +181,52 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
   finally { if (client) client.release(); }
 });
 
+app.post('/api/v1/migration/preview', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  let client;
+  try {
+    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+    const records = req.body && req.body.records;
+    if (!Array.isArray(records) || records.length < 1 || records.length > 250) return fail(res, 400, 'invalid_batch_size');
+    const { legacyUuid } = require('./legacy-import');
+    const collections = [], legacyIds = [], recordIds = [];
+    const seen = new Set();
+    let duplicateKeysInBatch = 0;
+    for (const item of records) {
+      if (!item || !allowedCollection(item.collection)) return fail(res, 400, 'invalid_collection');
+      if (typeof item.legacyId !== 'string' || item.legacyId.length < 1 || item.legacyId.length > 200) return fail(res, 400, 'invalid_legacy_id');
+      if (!item.data || typeof item.data !== 'object' || Array.isArray(item.data)) return fail(res, 400, 'invalid_record');
+      if (Buffer.byteLength(JSON.stringify(item), 'utf8') > 64 * 1024) return fail(res, 413, 'record_too_large');
+      const key = item.collection + '\\0' + item.legacyId;
+      if (seen.has(key)) duplicateKeysInBatch++;
+      seen.add(key);
+      collections.push(item.collection);
+      legacyIds.push(item.legacyId);
+      recordIds.push(legacyUuid(item.collection, item.legacyId));
+    }
+    client = await pool.connect();
+    const mapped = await client.query(
+      'SELECT m.collection,m.legacy_id FROM hs_legacy_record_map m JOIN unnest($1::text[],$2::text[]) AS i(collection,legacy_id) USING(collection,legacy_id)',
+      [collections, legacyIds]
+    );
+    const collisions = await client.query(
+      'SELECT r.collection,r.record_id FROM hs_records r JOIN unnest($1::text[],$2::uuid[]) AS i(collection,record_id) USING(collection,record_id) LEFT JOIN hs_legacy_record_map m USING(collection,record_id) WHERE m.record_id IS NULL',
+      [collections, recordIds]
+    );
+    const alreadyImported = new Set(mapped.rows.map(x => x.collection + '\\0' + x.legacy_id)).size;
+    const recordIdCollisions = new Set(collisions.rows.map(x => x.collection + '\\0' + x.record_id)).size;
+    const uniqueIncoming = new Set(collections.map((x, i) => x + '\\0' + legacyIds[i])).size;
+    res.json({
+      total: records.length,
+      uniqueIncoming,
+      newRecords: Math.max(0, uniqueIncoming - alreadyImported - recordIdCollisions),
+      alreadyImported,
+      duplicateKeysInBatch,
+      recordIdCollisions
+    });
+  } catch (e) { next(e); }
+  finally { if (client) client.release(); }
+});
+
 app.post('/api/v1/migration/import', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   let client;
   try {
