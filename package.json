@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.2.0",
-  "description": "HASSOUN ERP 11.2.0 - double-entry accounting foundation",
+  "version": "11.2.1",
+  "description": "HASSOUN ERP 11.2.1 - Windows auto-update enabled",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
