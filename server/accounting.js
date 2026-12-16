@@ -151,6 +151,26 @@ function buildClientReceiptJournal(record) {
   };
 }
 
+function buildSupplierPaymentJournal(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_supplier_payment' };
+  const amountCents = toCents(record.amount);
+  if (amountCents === null || amountCents <= 0) return { ok: false, error: 'invalid_supplier_payment_amount' };
+  if (!validDate(record.date)) return { ok: false, error: 'invalid_supplier_payment_date' };
+  const cashAccountCode = typeof record.account === 'string' ? record.account.trim() : '';
+  if (!/^[0-9A-Za-z._-]{2,30}$/.test(cashAccountCode) || cashAccountCode === '2000') {
+    return { ok: false, error: 'invalid_supplier_payment_cash_account' };
+  }
+  const supplier = typeof record.supplier === 'string' ? record.supplier.trim() : '';
+  if (!supplier || supplier.length > 160) return { ok: false, error: 'invalid_supplier_payment_supplier' };
+  const amount = String(Math.floor(amountCents / 100)) + '.' + String(amountCents % 100).padStart(2, '0');
+  const invoice = typeof record.invoice === 'string' ? record.invoice.trim() : '';
+  const description = ('سداد مستحقات مورد - ' + supplier + (invoice ? ' - فاتورة ' + invoice : '')).slice(0, 500);
+  return { ok: true, journal: { date: record.date, description, reference: invoice.slice(0, 100), lines: [
+    { accountCode: '2000', debit: amount, credit: '0' },
+    { accountCode: cashAccountCode, debit: '0', credit: amount }
+  ] } };
+}
+
 function buildExpenseJournal(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_expense' };
   const amountCents = toCents(record.amount);
@@ -185,4 +205,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, summarizeBalanceSheet };
