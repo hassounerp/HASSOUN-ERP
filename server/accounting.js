@@ -151,6 +151,28 @@ function buildClientReceiptJournal(record) {
   };
 }
 
+function buildSubcontractorPaymentJournal(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_subcontractor_payment' };
+  const amountCents = toCents(record.amount);
+  if (amountCents === null || amountCents <= 0) return { ok: false, error: 'invalid_subcontractor_payment_amount' };
+  if (!validDate(record.date)) return { ok: false, error: 'invalid_subcontractor_payment_date' };
+  const liabilityAccountCode = typeof record.liabilityAccount === 'string' ? record.liabilityAccount.trim() : '';
+  const cashAccountCode = typeof record.account === 'string' ? record.account.trim() : '';
+  if (!/^[0-9A-Za-z._-]{2,30}$/.test(liabilityAccountCode) ||
+      !/^[0-9A-Za-z._-]{2,30}$/.test(cashAccountCode) || liabilityAccountCode === cashAccountCode) {
+    return { ok: false, error: 'invalid_subcontractor_payment_accounts' };
+  }
+  const contractor = typeof record.contractor === 'string' ? record.contractor.trim() : '';
+  if (!contractor || contractor.length > 160) return { ok: false, error: 'invalid_subcontractor_payment_contractor' };
+  const amount = String(Math.floor(amountCents / 100)) + '.' + String(amountCents % 100).padStart(2, '0');
+  const project = typeof record.project === 'string' ? record.project.trim() : '';
+  const description = ('سداد مستحقات مقاول باطن - ' + contractor + (project ? ' - ' + project : '')).slice(0, 500);
+  return { ok: true, journal: { date: record.date, description, reference: '', lines: [
+    { accountCode: liabilityAccountCode, debit: amount, credit: '0' },
+    { accountCode: cashAccountCode, debit: '0', credit: amount }
+  ] } };
+}
+
 function buildSupplierPaymentJournal(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_supplier_payment' };
   const amountCents = toCents(record.amount);
@@ -205,4 +227,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, summarizeBalanceSheet };
