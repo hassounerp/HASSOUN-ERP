@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { can, allowedCollection } = require('./policy');
 const { validPermissions, isUuid, parseLimit } = require('./validation');
+const userManagement = require('./user-management');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -53,7 +54,7 @@ async function currentSession(req, res, next) {
     const token = req.cookiesToken || (req.get('authorization') || '').replace(/^Bearer\s+/i, '') || '';
     if (!token || token.length > 200) return fail(res, 401, 'unauthorized');
     const q = await pool.query(
-      'SELECT u.id,u.username,u.role,u.permissions,s.expires_at FROM hs_sessions s JOIN hs_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true',
+      'SELECT u.id,u.username,u.role,u.permissions,u.can_manage_users,u.created_by,s.expires_at FROM hs_sessions s JOIN hs_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true',
       [hashToken(token)]
     );
     if (!q.rowCount) return fail(res, 401, 'unauthorized');
@@ -93,7 +94,7 @@ app.post('/api/v1/auth/login', checkOrigin, loginLimiter, async (req, res, next)
     await pool.query('INSERT INTO hs_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+($3 * interval \'1 hour\'))', [hashToken(token), user.id, sessionHours]);
     await pool.query('INSERT INTO hs_audit(user_id,action) VALUES($1,$2)', [user.id, 'login']);
     res.cookie(cookieName, token, cookieOptions());
-    res.json({ user: { id: user.id, username: user.username, role: user.role, permissions: user.permissions } });
+    res.json({ user: { id: user.id, username: user.username, role: user.role, permissions: user.permissions, can_manage_users: user.can_manage_users } });
   } catch (e) { next(e); }
 });
 app.post('/api/v1/auth/logout', checkOrigin, currentSession, async (req, res, next) => {
@@ -105,7 +106,7 @@ app.post('/api/v1/auth/logout', checkOrigin, currentSession, async (req, res, ne
   } catch (e) { next(e); }
 });
 app.get('/api/v1/auth/me', currentSession, (req, res) => {
-  res.json({ user: { id: req.user.id, username: req.user.username, role: req.user.role, permissions: req.user.permissions } });
+  res.json({ user: { id: req.user.id, username: req.user.username, role: req.user.role, permissions: req.user.permissions, can_manage_users: req.user.can_manage_users } });
 });
 
 app.get('/api/v1/records/:collection', currentSession, async (req, res, next) => {
@@ -283,23 +284,28 @@ app.post('/api/v1/migration/import', checkOrigin, writeLimiter, currentSession, 
 
 app.get('/api/v1/users', currentSession, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
-    const q = await pool.query('SELECT id,username,role,permissions,is_active,created_at FROM hs_users ORDER BY username_norm');
+    if (!userManagement.canManageUsers(req.user)) return fail(res, 403, 'forbidden');
+    const q = req.user.role === 'admin'
+      ? await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,created_at FROM hs_users ORDER BY username_norm')
+      : await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,created_at FROM hs_users WHERE created_by=$1 ORDER BY username_norm', [req.user.id]);
     res.json({ users: q.rows });
   } catch (e) { next(e); }
 });
 app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+    if (!userManagement.canManageUsers(req.user)) return fail(res, 403, 'forbidden');
     const { username, password, role, permissions = {} } = req.body || {};
     if (typeof username !== 'string' || !/^[\p{L}\p{N}_.-]{3,40}$/u.test(username.trim())) return fail(res, 400, 'invalid_username');
     if (typeof password !== 'string' || password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
-    if (!['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
+    if (!userManagement.canCreateRole(req.user, role)) return fail(res, 403, 'forbidden_role');
     if (!validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
     const salt = crypto.randomBytes(16);
     const hash = await scrypt(password, salt, 64);
-    const q = await pool.query('INSERT INTO hs_users(username,password_salt,password_hash,role,permissions) VALUES($1,$2,$3,$4,$5) RETURNING id,username,role,permissions,is_active', [username.trim(),salt,hash,role,permissions]);
-    await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_create',{ username: q.rows[0].username, role }]);
+    const q = await pool.query(
+      'INSERT INTO hs_users(username,password_salt,password_hash,role,permissions,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,username,role,permissions,is_active,can_manage_users,created_by',
+      [username.trim(),salt,hash,role,permissions,req.user.id]
+    );
+    await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_create',{ username: q.rows[0].username, role, delegated: req.user.role !== 'admin' }]);
     res.status(201).json({ user: q.rows[0] });
   } catch (e) { if (e.code === '23505') return fail(res, 409, 'username_exists'); next(e); }
 });
@@ -307,32 +313,30 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
   const client = await pool.connect().catch(next);
   if (!client) return;
   try {
-    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
-    const { role, permissions, isActive } = req.body || {};
+    const { role, permissions, isActive, canManageUsers } = req.body || {};
     if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
     if (permissions !== undefined && !validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
     if (isActive !== undefined && typeof isActive !== 'boolean') return fail(res, 400, 'invalid_active');
-
+    if (canManageUsers !== undefined && typeof canManageUsers !== 'boolean') return fail(res, 400, 'invalid_can_manage_users');
+    if (canManageUsers !== undefined && !userManagement.canGrantUserManager(req.user)) return fail(res, 403, 'forbidden');
     await client.query('BEGIN');
-    // Serialize administrator changes so concurrent requests cannot remove the final active admin.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_active_admin_guard'))");
-    const target = await client.query('SELECT id,role,is_active FROM hs_users WHERE id=$1 FOR UPDATE', [req.params.id]);
+    const target = await client.query('SELECT id,role,is_active,created_by,can_manage_users FROM hs_users WHERE id=$1 FOR UPDATE', [req.params.id]);
     if (!target.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'user_not_found'); }
     const current = target.rows[0];
+    if (!userManagement.canManageTarget(req.user, current)) { await client.query('ROLLBACK'); return fail(res, 403, 'forbidden'); }
+    if (!userManagement.canCreateRole(req.user, role === undefined ? current.role : role)) { await client.query('ROLLBACK'); return fail(res, 403, 'forbidden_role'); }
     const nextRole = role === undefined ? current.role : role;
     const nextActive = isActive === undefined ? current.is_active : isActive;
     if (current.role === 'admin' && current.is_active && (nextRole !== 'admin' || !nextActive)) {
       const others = await client.query("SELECT count(*)::int AS count FROM hs_users WHERE role='admin' AND is_active=true AND id<>$1", [req.params.id]);
-      if (others.rows[0].count < 1) {
-        await client.query('ROLLBACK');
-        return fail(res, 409, 'last_active_admin');
-      }
+      if (others.rows[0].count < 1) { await client.query('ROLLBACK'); return fail(res, 409, 'last_active_admin'); }
     }
     const q = await client.query(
-      'UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),updated_at=now() WHERE id=$1 RETURNING id,username,role,permissions,is_active',
-      [req.params.id, role || null, permissions || null, isActive === undefined ? null : isActive]
+      'UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),can_manage_users=COALESCE($5,can_manage_users),updated_at=now() WHERE id=$1 RETURNING id,username,role,permissions,is_active,can_manage_users,created_by',
+      [req.params.id, role || null, permissions || null, isActive === undefined ? null : isActive, canManageUsers === undefined ? null : canManageUsers]
     );
-    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_update',{ targetUserId: req.params.id }]);
+    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_update',{ targetUserId: req.params.id, canManageUsers: canManageUsers === undefined ? null : canManageUsers }]);
     await client.query('COMMIT');
     res.json({ user: q.rows[0] });
   } catch (e) {
@@ -342,13 +346,15 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
 });
 app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+    if (!userManagement.canManageUsers(req.user)) return fail(res, 403, 'forbidden');
+    const target = await pool.query('SELECT id,role,created_by FROM hs_users WHERE id=$1', [req.params.id]);
+    if (!target.rowCount) return fail(res, 404, 'user_not_found');
+    if (!userManagement.canManageTarget(req.user, target.rows[0])) return fail(res, 403, 'forbidden');
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
     const salt = crypto.randomBytes(16);
     const hash = await scrypt(password, salt, 64);
     const q = await pool.query('UPDATE hs_users SET password_salt=$2,password_hash=$3,updated_at=now() WHERE id=$1 RETURNING id,username', [req.params.id,salt,hash]);
-    if (!q.rowCount) return fail(res, 404, 'user_not_found');
     await pool.query('DELETE FROM hs_sessions WHERE user_id=$1', [req.params.id]);
     await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_password_reset',{ targetUserId: req.params.id }]);
     res.json({ ok: true, user: q.rows[0] });
