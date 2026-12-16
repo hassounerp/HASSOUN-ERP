@@ -111,12 +111,14 @@ app.get('/api/v1/records/:collection', currentSession, async (req, res, next) =>
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
     if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
     const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
-    const since = req.query.since ? new Date(req.query.since) : null;
-    if (since && Number.isNaN(since.getTime())) return fail(res, 400, 'invalid_since');
-    const q = since
-      ? await pool.query('SELECT record_id,payload,version,updated_at,deleted_at FROM hs_records WHERE collection=$1 AND updated_at>$2 ORDER BY updated_at,record_id LIMIT $3', [collection, since, limit])
-      : await pool.query('SELECT record_id,payload,version,updated_at,deleted_at FROM hs_records WHERE collection=$1 ORDER BY updated_at,record_id LIMIT $2', [collection, limit]);
-    res.json({ records: q.rows.map(r => ({ id: r.record_id, data: r.payload, version: r.version, updatedAt: r.updated_at, deletedAt: r.deleted_at })), limit });
+    const after = req.query.after === undefined ? 0 : Number(req.query.after);
+    if (!Number.isSafeInteger(after) || after < 0) return fail(res, 400, 'invalid_cursor');
+    const q = await pool.query(
+      'SELECT record_id,payload,version,change_seq,updated_at,deleted_at FROM hs_records WHERE collection=$1 AND change_seq>$2 ORDER BY change_seq LIMIT $3',
+      [collection, after, limit]
+    );
+    const records = q.rows.map(r => ({ id: r.record_id, data: r.payload, version: r.version, cursor: Number(r.change_seq), updatedAt: r.updated_at, deletedAt: r.deleted_at }));
+    res.json({ records, limit, nextCursor: records.length ? records[records.length - 1].cursor : after });
   } catch (e) { next(e); }
 });
 
@@ -138,7 +140,7 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'version_conflict', currentVersion: old.rows[0].version });
       }
-      const updated = await client.query('UPDATE hs_records SET payload=$3,version=version+1,updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at', [collection,id,data,req.user.id]);
+      const updated = await client.query('UPDATE hs_records SET payload=$3,version=version+1,change_seq=nextval('hs_record_change_seq'),updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at', [collection,id,data,req.user.id]);
       await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'update',collection,id]);
       await client.query('COMMIT');
       return res.json({ record: { id: updated.rows[0].record_id, data: updated.rows[0].payload, version: updated.rows[0].version, updatedAt: updated.rows[0].updated_at, deletedAt: updated.rows[0].deleted_at } });
@@ -162,7 +164,7 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
     await client.query('BEGIN');
-    const q = await client.query('UPDATE hs_records SET version=version+1,deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version', [collection,id,expected,req.user.id]);
+    const q = await client.query('UPDATE hs_records SET version=version+1,change_seq=nextval('hs_record_change_seq'),deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version', [collection,id,expected,req.user.id]);
     if (!q.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'version_conflict_or_missing'); }
     await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'delete',collection,id]);
     await client.query('COMMIT');
@@ -206,6 +208,22 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
     res.json({ user: q.rows[0] });
   } catch (e) { next(e); }
 });
+
+app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  try {
+    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    if (password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
+    const salt = crypto.randomBytes(16);
+    const hash = await scrypt(password, salt, 64);
+    const q = await pool.query('UPDATE hs_users SET password_salt=$2,password_hash=$3,updated_at=now() WHERE id=$1 RETURNING id,username', [req.params.id,salt,hash]);
+    if (!q.rowCount) return fail(res, 404, 'user_not_found');
+    await pool.query('DELETE FROM hs_sessions WHERE user_id=$1', [req.params.id]);
+    await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_password_reset',{ targetUserId: req.params.id }]);
+    res.json({ ok: true, user: q.rows[0] });
+  } catch (e) { next(e); }
+});
+
 app.get('/api/v1/audit', currentSession, async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
