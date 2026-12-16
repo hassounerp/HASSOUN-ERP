@@ -561,11 +561,10 @@ app.get('/api/v1/accounting/reports/balance-sheet', currentSession, async (req, 
     if(!accounting.validDate(asOf))return fail(res,400,'invalid_as_of_date');
     const balances=await pool.query(`
       SELECT a.code,a.name,a.account_type,
-        COALESCE(SUM(l.debit-l.credit),0)::numeric(18,2)::text AS debit_net
+        COALESCE(SUM(l.debit-l.credit) FILTER (WHERE j.id IS NOT NULL),0)::numeric(18,2)::text AS debit_net
       FROM hs_accounts a
       LEFT JOIN hs_journal_lines l ON l.account_code=a.code
       LEFT JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted' AND j.journal_date<=$1
-      WHERE l.id IS NULL OR j.id IS NOT NULL
       GROUP BY a.code ORDER BY a.code
     `,[asOf]);
     const earningsQuery=await pool.query(`
