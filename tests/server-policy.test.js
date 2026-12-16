@@ -27,6 +27,7 @@ test('non-admin users can read normal modules but not admin-only modules', () =>
 });
 test('role write policy matches existing ERP roles', () => {
   assert.equal(can({ role: 'accountant' }, 'clientPayments', 'w'), true);
+  assert.equal(can({ role: 'accountant' }, 'payroll', 'w'), true, 'accountant payroll permission must match the current desktop ERP matrix');
   assert.equal(can({ role: 'accountant' }, 'employees', 'w'), false);
   assert.equal(can({ role: 'storekeeper' }, 'purchases', 'w'), true);
   assert.equal(can({ role: 'storekeeper' }, 'payroll', 'w'), false);
