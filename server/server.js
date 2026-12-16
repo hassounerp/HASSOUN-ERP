@@ -563,33 +563,14 @@ app.get('/api/v1/accounting/reports/balance-sheet', currentSession, async (req, 
       WHERE l.id IS NULL OR j.id IS NOT NULL
       GROUP BY a.code ORDER BY a.code
     `,[asOf]);
-    const lines=balances.rows.map(row=>{
-      const net=accounting.toBigCents(row.debit_net);
-      const amount=row.account_type==='asset'?net:
-        (row.account_type==='liability'||row.account_type==='equity'?-net:0n);
-      return {...row,balance:accounting.formatBigCents(amount)};
-    });
     const earningsQuery=await pool.query(`
       SELECT COALESCE(SUM(l.credit-l.debit),0)::numeric(18,2)::text AS retained_current_earnings
       FROM hs_journal_lines l
       JOIN hs_accounts a ON a.code=l.account_code AND a.account_type IN ('revenue','expense')
       JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted' AND j.journal_date<=$1
     `,[asOf]);
-    const currentEarnings=accounting.toBigCents(earningsQuery.rows[0].retained_current_earnings);
-    const assets=lines.filter(x=>x.account_type==='asset');
-    const liabilities=lines.filter(x=>x.account_type==='liability');
-    const equity=lines.filter(x=>x.account_type==='equity');
-    const sum=items=>items.reduce((total,item)=>total+accounting.toBigCents(item.balance),0n);
-    const totalAssets=sum(assets),totalLiabilities=sum(liabilities),equityAccounts=sum(equity);
-    const totalEquity=equityAccounts+currentEarnings;
-    res.json({
-      asOf,
-      assets:{accounts:assets,total:accounting.formatBigCents(totalAssets)},
-      liabilities:{accounts:liabilities,total:accounting.formatBigCents(totalLiabilities)},
-      equity:{accounts:equity,currentEarnings:accounting.formatBigCents(currentEarnings),total:accounting.formatBigCents(totalEquity)},
-      totalLiabilitiesAndEquity:accounting.formatBigCents(totalLiabilities+totalEquity),
-      balanced:totalAssets===totalLiabilities+totalEquity
-    });
+    const report=accounting.summarizeBalanceSheet(balances.rows,earningsQuery.rows[0].retained_current_earnings);
+    res.json({asOf,...report});
   } catch(e){next(e)}
 });
 app.get('/api/v1/accounting/reports/income-statement', currentSession, async (req, res, next) => {
