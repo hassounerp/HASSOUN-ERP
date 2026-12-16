@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS hs_journals (
   journal_date date NOT NULL,
   description text NOT NULL CHECK (length(trim(description)) BETWEEN 2 AND 500),
   reference text NOT NULL DEFAULT '',
-  status text NOT NULL DEFAULT 'posted' CHECK (status = 'posted'),
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','posted')),
   total numeric(18,2) NOT NULL CHECK (total > 0),
   created_by uuid REFERENCES hs_users(id),
   created_at timestamptz NOT NULL DEFAULT now()
@@ -53,8 +53,36 @@ CREATE TABLE IF NOT EXISTS hs_journal_lines (
 CREATE INDEX IF NOT EXISTS hs_journal_lines_account_idx ON hs_journal_lines(account_code,journal_id);
 
 CREATE OR REPLACE FUNCTION hs_reject_posted_journal_mutation() RETURNS trigger AS $$
+DECLARE
+  target_id uuid;
+  parent_status text;
 BEGIN
-  RAISE EXCEPTION 'posted_journal_is_immutable' USING ERRCODE = '55000';
+  IF TG_TABLE_NAME = 'hs_journals' THEN
+    IF TG_OP = 'DELETE' THEN
+      IF OLD.status = 'posted' THEN RAISE EXCEPTION 'posted_journal_is_immutable' USING ERRCODE = '55000'; END IF;
+      RETURN OLD;
+    END IF;
+    IF OLD.status <> 'draft' OR NEW.status <> 'posted'
+       OR NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.journal_no IS DISTINCT FROM OLD.journal_no
+       OR NEW.period_id IS DISTINCT FROM OLD.period_id
+       OR NEW.journal_date IS DISTINCT FROM OLD.journal_date
+       OR NEW.description IS DISTINCT FROM OLD.description
+       OR NEW.reference IS DISTINCT FROM OLD.reference
+       OR NEW.total IS DISTINCT FROM OLD.total
+       OR NEW.created_by IS DISTINCT FROM OLD.created_by
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+      RAISE EXCEPTION 'posted_journal_is_immutable' USING ERRCODE = '55000';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.journal_id ELSE NEW.journal_id END;
+  SELECT status INTO parent_status FROM hs_journals WHERE id=target_id FOR UPDATE;
+  IF parent_status IS NULL OR parent_status = 'posted' THEN
+    RAISE EXCEPTION 'posted_journal_is_immutable' USING ERRCODE = '55000';
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -65,7 +93,7 @@ FOR EACH ROW EXECUTE FUNCTION hs_reject_posted_journal_mutation();
 
 DROP TRIGGER IF EXISTS hs_journal_lines_immutable ON hs_journal_lines;
 CREATE TRIGGER hs_journal_lines_immutable
-BEFORE UPDATE OR DELETE ON hs_journal_lines
+BEFORE INSERT OR UPDATE OR DELETE ON hs_journal_lines
 FOR EACH ROW EXECUTE FUNCTION hs_reject_posted_journal_mutation();
 
 -- Starter chart for a construction and contracting business. Customize names/codes before first live posting.
@@ -94,16 +122,18 @@ DECLARE
   line_count integer;
   debit_total numeric(18,2);
   credit_total numeric(18,2);
+  journal_status text;
 BEGIN
   IF TG_TABLE_NAME = 'hs_journals' THEN
     target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
   ELSE
     target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.journal_id ELSE NEW.journal_id END;
   END IF;
+  SELECT status INTO journal_status FROM hs_journals WHERE id=target_id;
   SELECT count(*), COALESCE(sum(debit),0), COALESCE(sum(credit),0)
     INTO line_count,debit_total,credit_total
     FROM hs_journal_lines WHERE journal_id=target_id;
-  IF line_count < 2 OR debit_total <= 0 OR debit_total <> credit_total THEN
+  IF journal_status <> 'posted' OR line_count < 2 OR debit_total <= 0 OR debit_total <> credit_total THEN
     RAISE EXCEPTION 'journal_not_balanced' USING ERRCODE = '23514';
   END IF;
   RETURN NULL;
