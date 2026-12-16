@@ -90,6 +90,24 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
 
     const count = await client.query("SELECT count(*)::int AS count FROM hs_journals WHERE status='posted'");
     assert.equal(count.rows[0].count, 2);
+
+    // Closing is a one-way transition enforced by PostgreSQL, not merely by the API.
+    await client.query(
+      'UPDATE hs_accounting_periods SET is_closed=true,closed_by=gen_random_uuid(),closed_at=now() WHERE id=$1',
+      [period.rows[0].id]
+    );
+    await assert.rejects(
+      client.query('UPDATE hs_accounting_periods SET is_closed=false,closed_by=NULL,closed_at=NULL WHERE id=$1', [period.rows[0].id]),
+      error => error.code === '55000'
+    );
+    await assert.rejects(
+      client.query("UPDATE hs_accounting_periods SET name='Reopened period' WHERE id=$1", [period.rows[0].id]),
+      error => error.code === '55000'
+    );
+    await assert.rejects(
+      client.query('DELETE FROM hs_accounting_periods WHERE id=$1', [period.rows[0].id]),
+      error => error.code === '55000'
+    );
   } finally {
     await client.end();
   }

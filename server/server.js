@@ -426,6 +426,11 @@ app.post('/api/v1/accounting/periods/:id/close', checkOrigin, writeLimiter, curr
   let client;
   try {
     client=await pool.connect(); await client.query('BEGIN');
+    // Lock the period first so a concurrent journal post cannot race the close check.
+    const open=await client.query('SELECT id FROM hs_accounting_periods WHERE id=$1 AND is_closed=false FOR UPDATE',[req.params.id]);
+    if(!open.rowCount){await client.query('ROLLBACK');return fail(res,404,'open_period_not_found')}
+    const drafts=await client.query("SELECT 1 FROM hs_journals WHERE period_id=$1 AND status='draft' LIMIT 1",[req.params.id]);
+    if(drafts.rowCount){await client.query('ROLLBACK');return fail(res,409,'period_has_draft_journals')}
     const q=await client.query('UPDATE hs_accounting_periods SET is_closed=true,closed_by=$2,closed_at=now() WHERE id=$1 AND is_closed=false RETURNING id,name', [req.params.id,req.user.id]);
     if(!q.rowCount){await client.query('ROLLBACK');return fail(res,404,'open_period_not_found')}
     await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',[req.user.id,'accounting_period_close',{periodId:req.params.id}]);
