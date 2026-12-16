@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, validDate, validateAccount, validatePeriod, validateJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validatePeriod, validateJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -18,6 +18,26 @@ test('report money arithmetic preserves large signed amounts exactly', () => {
   assert.equal(formatBigCents(toBigCents('-987654321.09')), '-987654321.09');
   assert.equal(formatBigCents(toBigCents('0.01') + toBigCents('0.02')), '0.03');
   assert.equal(toBigCents('1.234'), null);
+});
+
+test('balance sheet includes accumulated earnings and balances exactly', () => {
+  const report = summarizeBalanceSheet([
+    { code: '1000', name: 'Cash', account_type: 'asset', debit_net: '150.25' },
+    { code: '2000', name: 'Payables', account_type: 'liability', debit_net: '-40.10' },
+    { code: '3000', name: 'Capital', account_type: 'equity', debit_net: '-100.00' },
+    { code: '4000', name: 'Revenue', account_type: 'revenue', debit_net: '-20.15' }
+  ], '10.15');
+  assert.equal(report.assets.total, '150.25');
+  assert.equal(report.liabilities.total, '40.10');
+  assert.equal(report.equity.total, '110.15');
+  assert.equal(report.totalLiabilitiesAndEquity, '150.25');
+  assert.equal(report.balanced, true);
+});
+
+test('balance sheet identifies out-of-balance books and rejects malformed amounts', () => {
+  const report = summarizeBalanceSheet([{ account_type: 'asset', debit_net: '10.00' }], '0.00');
+  assert.equal(report.balanced, false);
+  assert.throws(() => summarizeBalanceSheet([{ account_type: 'asset', debit_net: 'bad' }], '0.00'), /invalid_balance_amount/);
 });
 
 test('dates reject impossible calendar values', () => {
