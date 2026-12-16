@@ -517,7 +517,16 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
     const j=checked.journal;
     const source=sourceCheck.source;
     if(source){
-      const exists=await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR SHARE',[source.module,source.recordId]);
+      const sourceCollection=({
+        client_payments:'clientPayments',
+        supplier_payments:'supplierPayments',
+        sub_payments:'subPayments',
+        expenses:'expenses',
+        purchases:'purchases',
+        transfers:'transfers',
+        cheques:'cheques'
+      })[source.module];
+      const exists=await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR SHARE',[sourceCollection,source.recordId]);
       if(!exists.rowCount){await client.query('ROLLBACK');return fail(res,404,'journal_source_not_found')}
     }
     const period=await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE',[j.date]);
