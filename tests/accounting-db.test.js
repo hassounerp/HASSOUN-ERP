@@ -123,6 +123,7 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
       ),
       error => error.code === '23514'
     );
+    await client.query('DELETE FROM hs_journal_lines WHERE journal_id=$1', [draft.rows[0].id]);
     await client.query('DELETE FROM hs_journals WHERE id=$1', [draft.rows[0].id]);
 
     // Closing is a one-way transition enforced by PostgreSQL, not merely by the API.
