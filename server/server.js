@@ -477,6 +477,7 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
       await client.query('INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit,memo) VALUES($1,$2,$3,$4,$5,$6)',
         [head.rows[0].id,i+1,line.accountCode,centsText(line.debitCents),centsText(line.creditCents),line.memo]);
     }
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1",[head.rows[0].id]);
     await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',[req.user.id,'journal_post',{journalId:head.rows[0].id,journalNo:head.rows[0].journal_no,total:centsText(j.totalCents)}]);
     await client.query('COMMIT');
     res.status(201).json({journal:{...head.rows[0],lines:j.lines.length},posted:true});
