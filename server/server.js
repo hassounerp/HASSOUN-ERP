@@ -355,6 +355,135 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
   } catch (e) { next(e); }
 });
 
+
+/* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
+const accounting = require('./accounting');
+function canAccount(req, action) { return can(req.user, 'accounts', action); }
+function centsText(cents) { return (Math.floor(cents / 100)).toString() + '.' + String(cents % 100).padStart(2, '0'); }
+
+app.get('/api/v1/accounting/accounts', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const q = await pool.query(`
+      SELECT a.code,a.name,a.account_type,a.parent_code,a.is_active,
+        COALESCE(SUM(l.debit-l.credit),0)::numeric(18,2)::text AS net_balance
+      FROM hs_accounts a LEFT JOIN hs_journal_lines l ON l.account_code=a.code
+      GROUP BY a.code ORDER BY a.code
+    `);
+    res.json({ accounts: q.rows });
+  } catch (e) { next(e); }
+});
+app.post('/api/v1/accounting/accounts', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
+    const checked = accounting.validateAccount(req.body);
+    if (!checked.ok) return fail(res, 400, checked.error);
+    const a = checked.account;
+    const q = await pool.query(
+      'INSERT INTO hs_accounts(code,name,account_type,parent_code,created_by) VALUES($1,$2,$3,$4,$5) RETURNING code,name,account_type,parent_code,is_active',
+      [a.code,a.name,a.type,a.parentCode,req.user.id]
+    );
+    await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'account_create',{ code: a.code, type: a.type }]);
+    res.status(201).json({ account: q.rows[0] });
+  } catch (e) {
+    if (e.code === '23505') return fail(res, 409, 'account_code_exists');
+    if (e.code === '23503') return fail(res, 400, 'parent_account_not_found');
+    next(e);
+  }
+});
+
+app.get('/api/v1/accounting/periods', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const q = await pool.query('SELECT id,name,start_date,end_date,is_closed,closed_at FROM hs_accounting_periods ORDER BY start_date DESC');
+    res.json({ periods: q.rows });
+  } catch (e) { next(e); }
+});
+app.post('/api/v1/accounting/periods', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  const checked = accounting.validatePeriod(req.body);
+  if (!checked.ok) return fail(res, 400, checked.error);
+  if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_accounting_period_guard'))");
+    const p = checked.period;
+    const overlap = await client.query('SELECT 1 FROM hs_accounting_periods WHERE daterange(start_date,end_date,\'[]\') && daterange($1::date,$2::date,\'[]\') LIMIT 1', [p.startDate,p.endDate]);
+    if (overlap.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'period_overlap'); }
+    const q = await client.query('INSERT INTO hs_accounting_periods(name,start_date,end_date,created_by) VALUES($1,$2,$3,$4) RETURNING id,name,start_date,end_date,is_closed', [p.name,p.startDate,p.endDate,req.user.id]);
+    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'accounting_period_create',{ periodId:q.rows[0].id }]);
+    await client.query('COMMIT');
+    res.status(201).json({ period:q.rows[0] });
+  } catch (e) { if(client)try{await client.query('ROLLBACK')}catch(_){} next(e); }
+  finally { if(client)client.release(); }
+});
+app.post('/api/v1/accounting/periods/:id/close', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
+  if (!isUuid(req.params.id)) return fail(res, 400, 'invalid_id');
+  let client;
+  try {
+    client=await pool.connect(); await client.query('BEGIN');
+    const q=await client.query('UPDATE hs_accounting_periods SET is_closed=true,closed_by=$2,closed_at=now() WHERE id=$1 AND is_closed=false RETURNING id,name', [req.params.id,req.user.id]);
+    if(!q.rowCount){await client.query('ROLLBACK');return fail(res,404,'open_period_not_found')}
+    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',[req.user.id,'accounting_period_close',{periodId:req.params.id}]);
+    await client.query('COMMIT');res.json({period:q.rows[0],isClosed:true});
+  } catch(e){if(client)try{await client.query('ROLLBACK')}catch(_){} next(e)}
+  finally{if(client)client.release()}
+});
+
+app.get('/api/v1/accounting/journals', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const limit=parseLimit(req.query.limit,100,500);
+    const q=await pool.query(`
+      SELECT j.id,j.journal_no,j.journal_date,j.description,j.reference,j.total::text,j.created_at,p.name AS period_name
+      FROM hs_journals j JOIN hs_accounting_periods p ON p.id=j.period_id
+      ORDER BY j.journal_no DESC LIMIT $1
+    `,[limit]);
+    res.json({journals:q.rows,limit});
+  } catch(e){next(e)}
+});
+app.get('/api/v1/accounting/journals/:id', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    if (!isUuid(req.params.id)) return fail(res, 400, 'invalid_id');
+    const head=await pool.query('SELECT id,journal_no,journal_date,description,reference,total::text,created_at FROM hs_journals WHERE id=$1',[req.params.id]);
+    if(!head.rowCount)return fail(res,404,'journal_not_found');
+    const lines=await pool.query('SELECT l.line_no,l.account_code,a.name AS account_name,l.debit::text,l.credit::text,l.memo FROM hs_journal_lines l JOIN hs_accounts a ON a.code=l.account_code WHERE l.journal_id=$1 ORDER BY l.line_no',[req.params.id]);
+    res.json({journal:{...head.rows[0],lines:lines.rows}});
+  } catch(e){next(e)}
+});
+app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
+  const checked=accounting.validateJournal(req.body);
+  if(!checked.ok)return fail(res,400,checked.error);
+  let client;
+  try{
+    client=await pool.connect();await client.query('BEGIN');
+    const j=checked.journal;
+    const period=await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE',[j.date]);
+    if(!period.rowCount){await client.query('ROLLBACK');return fail(res,409,'accounting_period_missing')}
+    if(period.rows[0].is_closed){await client.query('ROLLBACK');return fail(res,409,'accounting_period_closed')}
+    const codes=[...new Set(j.lines.map(x=>x.accountCode))];
+    const accounts=await client.query('SELECT code FROM hs_accounts WHERE code=ANY($1::text[]) AND is_active=true',[codes]);
+    if(accounts.rowCount!==codes.length){await client.query('ROLLBACK');return fail(res,400,'inactive_or_unknown_account')}
+    const head=await client.query(
+      'INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at',
+      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id]
+    );
+    for(let i=0;i<j.lines.length;i++){
+      const line=j.lines[i];
+      await client.query('INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit,memo) VALUES($1,$2,$3,$4,$5,$6)',
+        [head.rows[0].id,i+1,line.accountCode,centsText(line.debitCents),centsText(line.creditCents),line.memo]);
+    }
+    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',[req.user.id,'journal_post',{journalId:head.rows[0].id,journalNo:head.rows[0].journal_no,total:centsText(j.totalCents)}]);
+    await client.query('COMMIT');
+    res.status(201).json({journal:{...head.rows[0],lines:j.lines.length},posted:true});
+  }catch(e){if(client)try{await client.query('ROLLBACK')}catch(_){} next(e)}
+  finally{if(client)client.release()}
+});
+
 app.get('/api/v1/audit', currentSession, async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
