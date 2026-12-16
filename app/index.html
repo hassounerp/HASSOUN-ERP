@@ -417,7 +417,7 @@ const _rd104=render;render=function(){_rd104();if(SES)forcePw()};
 
 
 /* ===== HASSOUN v10.4: visual identity — login screen (same logic, new look) ===== */
-const APP_VERSION='11.3.0';
+const APP_VERSION='11.3.1';
 showLogin=async function(msg){
  let o=document.getElementById('loginBox');if(!o){o=document.createElement('div');o.id='loginBox';document.body.appendChild(o)}
  o.removeAttribute('style');o.className='lg-wrap';
@@ -425,7 +425,7 @@ showLogin=async function(msg){
  const localForm=activeAdmin
  ? '<input id="lu" placeholder="اسم المستخدم" autocomplete="username"><div class="lg-pw"><input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button type="button" id="lgEye" aria-label="إظهار كلمة المرور">👁</button></div><button class="lg-btn" id="lb">دخول محلي</button><div class="lg-row"><a id="lgForgot" role="button" tabindex="0">نسيت كلمة المرور؟</a><span>🔒 دخول محلي</span></div>'
  : '<p style="color:#9a6b24">أول تشغيل: أنشئ حساب المدير المحلي لهذا الجهاز. هذا ليس حساب الشركة المركزي.</p><input id="setupUser" placeholder="اسم المدير" autocomplete="username"><input id="setupPass" type="password" placeholder="كلمة مرور قوية (12 حرفاً على الأقل)" autocomplete="new-password"><input id="setupConfirm" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password"><button class="lg-btn" id="setupBtn">إنشاء حساب المدير المحلي</button>';
- o.innerHTML='<div class="lg-card"><img class="lg-mark" src="assets/mark.png" alt=""><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>v11.3.0</small></div>'+localForm+'<div style="border-top:1px solid #e5eaf1;margin-top:16px;padding-top:14px;text-align:right"><b>حساب الشركة المركزي</b><input id="serverLoginUrl" placeholder="رابط الخادم HTTPS" autocomplete="url"><input id="serverLoginUser" placeholder="اسم المستخدم المركزي" autocomplete="username"><input id="serverLoginPass" type="password" placeholder="كلمة المرور المركزية" autocomplete="current-password"><button class="lg-btn" id="serverLoginBtn">دخول إلى حساب الشركة</button></div><div id="lm"></div></div>';
+ o.innerHTML='<div class="lg-card"><img class="lg-mark" src="assets/mark.png" alt=""><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>v11.3.1</small></div>'+localForm+'<div style="border-top:1px solid #e5eaf1;margin-top:16px;padding-top:14px;text-align:right"><b>حساب الشركة المركزي</b><input id="serverLoginUrl" placeholder="رابط الخادم HTTPS" autocomplete="url"><input id="serverLoginUser" placeholder="اسم المستخدم المركزي" autocomplete="username"><input id="serverLoginPass" type="password" placeholder="كلمة المرور المركزية" autocomplete="current-password"><button class="lg-btn" id="serverLoginBtn">دخول إلى حساب الشركة</button></div><div id="lm"></div></div>';
  const lm=t=>{const el=document.getElementById('lm');if(el)el.textContent=t||''};lm(msg||'');
  const enter=async username=>{SERVER_USER=null;AUTH_MODE='local';localStorage.setItem('hs_auth_mode','local');localStorage.removeItem('hs_server_username');SES=username;sessionStorage.setItem('hs_ses',SES);audit('دخول محلي');o.remove();bump();navBuild();go('dashboard')};
  if(activeAdmin){
@@ -813,7 +813,7 @@ saveDB=function(data){
 };
 
 
-/* v11.3.0: central administrator user management */
+/* v11.3.1: central administrator user management */
 async function centralUsersPage(c){
  if(AUTH_MODE!=='server'||!SERVER_USER||SERVER_USER.role!=='admin'){
   c.innerHTML='<div class="panel" style="padding:20px"><b>إدارة المستخدمين المركزية متاحة لمدير الشركة بعد تسجيل الدخول إلى الخادم.</b></div>';return;
