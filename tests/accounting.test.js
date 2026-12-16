@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -165,4 +165,16 @@ test('purchase journal maps cash and credit purchases to the selected debit acco
   assert.equal(buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد', item: 'صنف', qty: 0, price: 10, payment: 'آجل', purchaseAccount: '1200' }).error, 'invalid_purchase_amount');
   assert.equal(buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد', item: 'صنف', qty: 1, price: 10, payment: 'نقدي', purchaseAccount: '1200' }).error, 'invalid_purchase_cash_account');
   assert.equal(buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد', item: 'صنف', qty: 1, price: 10, payment: 'آجل', purchaseAccount: '' }).error, 'invalid_purchase_debit_account');
+});
+
+test('treasury transfer debits destination and credits source without changing total cash', () => {
+  const result = buildTransferJournal({ date: '2026-12-16', amount: '250.75', fromAccount: '1000', toAccount: '1010', notes: 'إيداع بالبنك' });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.journal.lines, [
+    { accountCode: '1010', debit: '250.75', credit: '0' },
+    { accountCode: '1000', debit: '0', credit: '250.75' }
+  ]);
+  assert.equal(buildTransferJournal({ date: '2026-12-16', amount: 0, fromAccount: '1000', toAccount: '1010' }).error, 'invalid_transfer_amount');
+  assert.equal(buildTransferJournal({ date: '2026-02-30', amount: 10, fromAccount: '1000', toAccount: '1010' }).error, 'invalid_transfer_date');
+  assert.equal(buildTransferJournal({ date: '2026-12-16', amount: 10, fromAccount: '1000', toAccount: '1000' }).error, 'invalid_transfer_accounts');
 });
