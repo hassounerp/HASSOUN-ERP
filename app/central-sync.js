@@ -1,0 +1,173 @@
+'use strict';
+
+/* Central record synchronization primitives.
+ * The renderer must load the initial snapshot before enabling writes.
+ * Server versions are retained per record and sent through If-Match.
+ */
+(function attach(root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.HassounCentralSync = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function factory() {
+  class SyncError extends Error {
+    constructor(code, status, details) {
+      super(code);
+      this.name = 'SyncError';
+      this.code = code;
+      this.status = status || 0;
+      this.details = details || null;
+    }
+  }
+
+  function isObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function createCentralSync(options) {
+    if (!options || typeof options.request !== 'function') throw new TypeError('request_required');
+    const collections = Array.from(new Set(options.collections || []));
+    if (!collections.length || collections.some(x => typeof x !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(x))) {
+      throw new TypeError('valid_collections_required');
+    }
+    const pageSize = Number.isInteger(options.pageSize) && options.pageSize > 0 && options.pageSize <= 250 ? options.pageSize : 250;
+    const makeId = options.makeId || (() => {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      throw new SyncError('secure_uuid_unavailable');
+    });
+    const records = new Map(collections.map(name => [name, new Map()]));
+    const cursors = new Map(collections.map(name => [name, 0]));
+    const busy = new Set();
+
+    function collectionMap(name) {
+      const map = records.get(name);
+      if (!map) throw new SyncError('unknown_collection', 404);
+      return map;
+    }
+
+    function applyRemote(name, item) {
+      if (!isObject(item) || typeof item.id !== 'string' || !Number.isInteger(item.version) || item.version < 1 ||
+          !Number.isSafeInteger(item.cursor) || item.cursor < 0 || !isObject(item.data)) {
+        throw new SyncError('invalid_server_record');
+      }
+      const map = collectionMap(name);
+      if (item.deletedAt) map.delete(item.id);
+      else map.set(item.id, {
+        id: item.id,
+        data: item.data,
+        version: item.version,
+        cursor: item.cursor,
+        updatedAt: item.updatedAt || null
+      });
+    }
+
+    async function pullCollection(name) {
+      collectionMap(name);
+      let cursor = cursors.get(name) || 0;
+      let pages = 0;
+      while (true) {
+        if (++pages > 100000) throw new SyncError('sync_page_limit_exceeded');
+        const path = '/api/v1/records/' + encodeURIComponent(name) +
+          '?after=' + encodeURIComponent(String(cursor)) + '&limit=' + pageSize;
+        const response = await options.request(path, 'GET');
+        if (!isObject(response) || !Array.isArray(response.records) ||
+            !Number.isSafeInteger(response.nextCursor) || response.nextCursor < cursor) {
+          throw new SyncError('invalid_sync_page');
+        }
+        for (const item of response.records) applyRemote(name, item);
+        const next = response.nextCursor;
+        if (response.records.length && next <= cursor) throw new SyncError('sync_cursor_did_not_advance');
+        cursor = next;
+        cursors.set(name, cursor);
+        if (response.records.length < pageSize) break;
+      }
+      return cursor;
+    }
+
+    async function pullAll() {
+      for (const name of collections) await pullCollection(name);
+      return snapshot();
+    }
+
+    function snapshot() {
+      const out = {};
+      for (const name of collections) {
+        out[name] = Array.from(records.get(name).values()).map(row => ({
+          ...row.data,
+          _syncId: row.id
+        }));
+      }
+      return out;
+    }
+
+    function metadata(name, id) {
+      const row = collectionMap(name).get(id);
+      return row ? { version: row.version, cursor: row.cursor } : null;
+    }
+
+    async function create(name, data) {
+      collectionMap(name);
+      if (!isObject(data)) throw new SyncError('invalid_record');
+      const id = makeId();
+      if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+        throw new SyncError('invalid_generated_uuid');
+      }
+      const response = await options.request('/api/v1/records/' + encodeURIComponent(name), 'POST', { id, data });
+      if (!isObject(response) || !isObject(response.record)) throw new SyncError('invalid_create_response');
+      const row = response.record;
+      applyRemote(name, { ...row, cursor: Number.isSafeInteger(row.cursor) ? row.cursor : (cursors.get(name) || 0), deletedAt: row.deletedAt || null });
+      return { id, record: row };
+    }
+
+    async function update(name, id, data) {
+      const current = collectionMap(name).get(id);
+      if (!current) throw new SyncError('record_not_found', 404);
+      if (!isObject(data)) throw new SyncError('invalid_record');
+      try {
+        const response = await options.request('/api/v1/records/' + encodeURIComponent(name), 'POST',
+          { id, data }, { ifMatch: current.version });
+        if (!isObject(response) || !isObject(response.record)) throw new SyncError('invalid_update_response');
+        const row = response.record;
+        applyRemote(name, { ...row, cursor: Number.isSafeInteger(row.cursor) ? row.cursor : current.cursor, deletedAt: row.deletedAt || null });
+        return { id, record: row };
+      } catch (error) {
+        if (error && (error.status === 409 || error.code === 'version_conflict')) {
+          throw new SyncError('version_conflict', 409, { id, collection: name, currentVersion: error.details?.currentVersion });
+        }
+        throw error;
+      }
+    }
+
+    async function remove(name, id) {
+      const current = collectionMap(name).get(id);
+      if (!current) throw new SyncError('record_not_found', 404);
+      try {
+        await options.request('/api/v1/records/' + encodeURIComponent(name) + '/' + encodeURIComponent(id),
+          'DELETE', undefined, { ifMatch: current.version });
+        collectionMap(name).delete(id);
+        return { id, deleted: true };
+      } catch (error) {
+        if (error && (error.status === 409 || error.code === 'version_conflict')) {
+          throw new SyncError('version_conflict', 409, { id, collection: name });
+        }
+        throw error;
+      }
+    }
+
+    return Object.freeze({
+      collections: Object.freeze(collections.slice()),
+      pullCollection,
+      pullAll,
+      snapshot,
+      metadata,
+      create,
+      update,
+      remove,
+      getCursor: name => {
+        if (!cursors.has(name)) throw new SyncError('unknown_collection', 404);
+        return cursors.get(name);
+      }
+    });
+  }
+
+  return { SyncError, createCentralSync };
+});
