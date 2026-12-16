@@ -110,7 +110,7 @@ function validateJournal(input) {
 }
 
 const JOURNAL_SOURCE_MODULES = new Set([
-  'client_payments','expenses','purchases','supplier_payments','sub_payments','transfers','cheques'
+  'client_payments','expenses','purchases','supplier_payments','sub_payments','transfers','cheques','client_certificates','subcontract_certificates'
 ]);
 function validateJournalSource(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'invalid_journal_source' };
@@ -194,6 +194,40 @@ function buildPurchaseJournal(record) {
     { accountCode: debitAccountCode, debit: amount, credit: '0' },
     { accountCode: creditAccountCode, debit: '0', credit: amount }
   ] } };
+}
+
+
+function buildClientCertificateJournal(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_client_certificate' };
+  if (record.status !== 'معتمد') return { ok: false, error: 'client_certificate_not_approved' };
+  const amountCents = toCents(record.amount);
+  if (amountCents === null || amountCents <= 0) return { ok: false, error: 'invalid_client_certificate_amount' };
+  if (!validDate(record.date)) return { ok: false, error: 'invalid_client_certificate_date' };
+  const receivable = typeof record.receivableAccount === 'string' ? record.receivableAccount.trim() : '1100';
+  const revenue = typeof record.revenueAccount === 'string' ? record.revenueAccount.trim() : '4000';
+  if (!/^[0-9A-Za-z._-]{2,30}$/.test(receivable) || !/^[0-9A-Za-z._-]{2,30}$/.test(revenue) || receivable === revenue) return { ok: false, error: 'invalid_client_certificate_accounts' };
+  const client = typeof record.client === 'string' ? record.client.trim() : '';
+  const project = typeof record.project === 'string' ? record.project.trim() : '';
+  const number = typeof record.certificateNo === 'string' ? record.certificateNo.trim() : '';
+  if (!client || client.length > 160 || !project || project.length > 160 || !number || number.length > 80) return { ok: false, error: 'invalid_client_certificate_identity' };
+  const amount = String(Math.floor(amountCents / 100)) + '.' + String(amountCents % 100).padStart(2, '0');
+  return { ok: true, expectedTypes: { debit: 'asset', credit: 'revenue' }, journal: { date: record.date, description: ('إثبات مستخلص عميل رقم ' + number + ' - ' + client + ' - ' + project).slice(0, 500), reference: number, lines: [{ accountCode: receivable, debit: amount, credit: '0' }, { accountCode: revenue, debit: '0', credit: amount }] } };
+}
+function buildSubcontractCertificateJournal(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_subcontract_certificate' };
+  if (record.status !== 'معتمد') return { ok: false, error: 'subcontract_certificate_not_approved' };
+  const amountCents = toCents(record.amount);
+  if (amountCents === null || amountCents <= 0) return { ok: false, error: 'invalid_subcontract_certificate_amount' };
+  if (!validDate(record.date)) return { ok: false, error: 'invalid_subcontract_certificate_date' };
+  const cost = typeof record.costAccount === 'string' ? record.costAccount.trim() : '5000';
+  const liability = typeof record.liabilityAccount === 'string' ? record.liabilityAccount.trim() : '2100';
+  if (!/^[0-9A-Za-z._-]{2,30}$/.test(cost) || !/^[0-9A-Za-z._-]{2,30}$/.test(liability) || cost === liability) return { ok: false, error: 'invalid_subcontract_certificate_accounts' };
+  const contractor = typeof record.contractor === 'string' ? record.contractor.trim() : '';
+  const project = typeof record.project === 'string' ? record.project.trim() : '';
+  const number = typeof record.certificateNo === 'string' ? record.certificateNo.trim() : '';
+  if (!contractor || contractor.length > 160 || !project || project.length > 160 || !number || number.length > 80) return { ok: false, error: 'invalid_subcontract_certificate_identity' };
+  const amount = String(Math.floor(amountCents / 100)) + '.' + String(amountCents % 100).padStart(2, '0');
+  return { ok: true, expectedTypes: { debit: 'expense', credit: 'liability' }, journal: { date: record.date, description: ('إثبات مستخلص مقاول باطن رقم ' + number + ' - ' + contractor + ' - ' + project).slice(0, 500), reference: number, lines: [{ accountCode: cost, debit: amount, credit: '0' }, { accountCode: liability, debit: '0', credit: amount }] } };
 }
 
 function buildSubcontractorPaymentJournal(record) {
@@ -317,4 +351,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildClientCertificateJournal, buildSubcontractCertificateJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal, summarizeBalanceSheet };
