@@ -486,6 +486,47 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
 });
 
 
+
+app.post('/api/v1/accounting/journals/:id/reverse', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
+  if (!isUuid(req.params.id)) return fail(res, 400, 'invalid_id');
+  const body=req.body||{};
+  const date=body.date;
+  const description=typeof body.description==='string'&&body.description.trim()?body.description.trim():null;
+  if(!accounting.validDate(date)|| (description&&description.length>500))return fail(res,400,'invalid_reversal');
+  let client;
+  try{
+    client=await pool.connect();await client.query('BEGIN');
+    const source=await client.query('SELECT id,journal_no,total::text,description FROM hs_journals WHERE id=$1 AND status=\'posted\' FOR UPDATE',[req.params.id]);
+    if(!source.rowCount){await client.query('ROLLBACK');return fail(res,404,'journal_not_found')}
+    const period=await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE',[date]);
+    if(!period.rowCount){await client.query('ROLLBACK');return fail(res,409,'accounting_period_missing')}
+    if(period.rows[0].is_closed){await client.query('ROLLBACK');return fail(res,409,'accounting_period_closed')}
+    const sourceLines=await client.query('SELECT account_code,debit::text,credit::text,memo FROM hs_journal_lines WHERE journal_id=$1 ORDER BY line_no',[req.params.id]);
+    const codes=[...new Set(sourceLines.rows.map(x=>x.account_code))];
+    const active=await client.query('SELECT code FROM hs_accounts WHERE code=ANY($1::text[]) AND is_active=true',[codes]);
+    if(active.rowCount!==codes.length){await client.query('ROLLBACK');return fail(res,409,'reversal_has_inactive_account')}
+    const sourceHead=source.rows[0];
+    const reverse=await client.query(
+      'INSERT INTO hs_journals(period_id,journal_date,description,reference,reversal_of,total,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,journal_no,journal_date,description,total::text',
+      [period.rows[0].id,date,description||('عكس القيد رقم '+sourceHead.journal_no),'REV-'+sourceHead.journal_no,sourceHead.id,sourceHead.total,req.user.id]
+    );
+    for(let i=0;i<sourceLines.rows.length;i++){
+      const line=sourceLines.rows[i];
+      await client.query('INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit,memo) VALUES($1,$2,$3,$4,$5,$6)',
+        [reverse.rows[0].id,i+1,line.account_code,line.credit,line.debit,line.memo]);
+    }
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1",[reverse.rows[0].id]);
+    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',[req.user.id,'journal_reverse',{sourceJournalId:sourceHead.id,reversalJournalId:reverse.rows[0].id}]);
+    await client.query('COMMIT');
+    res.status(201).json({journal:reverse.rows[0],reversalOf:sourceHead.id,posted:true});
+  }catch(e){
+    if(client)try{await client.query('ROLLBACK')}catch(_){}
+    if(e.code==='23505')return fail(res,409,'journal_already_reversed');
+    next(e);
+  }finally{if(client)client.release()}
+});
+
 app.get('/api/v1/accounting/reports/trial-balance', currentSession, async (req, res, next) => {
   try {
     if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
