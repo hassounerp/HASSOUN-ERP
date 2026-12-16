@@ -64,4 +64,34 @@ function buildLegacyBatches(data, snapshotId, batchSize = 250, maxBatchBytes = 7
   if (current.length) batches.push(current);
   return { batches, counts, skippedCollections, skippedKeys, total: records.length, snapshotId, maxBatchBytes };
 }
-module.exports = { legacyUuid, buildLegacyBatches };
+function verifyLegacyBatches(manifest, batches, maxBatchBytes = 700 * 1024) {
+  if (!manifest || typeof manifest !== 'object' || !Array.isArray(batches)) throw new TypeError('manifest and batches are required');
+  if (typeof manifest.snapshotId !== 'string' || !Number.isInteger(manifest.totalRecords) || !Number.isInteger(manifest.batchCount)) throw new TypeError('invalid import manifest');
+  if (batches.length !== manifest.batchCount) throw new Error('batch_count_mismatch');
+  const { allowedCollection } = require('./policy');
+  const seen = new Set(), counts = {};
+  let total = 0;
+  for (const batch of batches) {
+    if (!Array.isArray(batch) || batch.length < 1 || batch.length > 250) throw new Error('invalid_batch_records');
+    if (Buffer.byteLength(JSON.stringify({ records: batch }), 'utf8') > maxBatchBytes) throw new Error('batch_exceeds_size_limit');
+    for (const item of batch) {
+      if (!item || !allowedCollection(item.collection) || typeof item.legacyId !== 'string' ||
+          !item.legacyId.startsWith(manifest.snapshotId + ':' + item.collection + ':') ||
+          !item.data || typeof item.data !== 'object' || Array.isArray(item.data)) throw new Error('invalid_import_record');
+      if (Buffer.byteLength(JSON.stringify(item.data), 'utf8') > 64 * 1024) throw new Error('record_exceeds_size_limit');
+      const key = item.collection + '\\0' + item.legacyId;
+      if (seen.has(key)) throw new Error('duplicate_legacy_key');
+      seen.add(key);
+      counts[item.collection] = (counts[item.collection] || 0) + 1;
+      total++;
+    }
+  }
+  if (total !== manifest.totalRecords) throw new Error('manifest_total_mismatch');
+  const expected = manifest.countsByCollection || {};
+  if (JSON.stringify(Object.fromEntries(Object.entries(counts).sort())) !== JSON.stringify(Object.fromEntries(Object.entries(expected).sort()))) {
+    throw new Error('manifest_collection_counts_mismatch');
+  }
+  return { ok: true, totalRecords: total, batchCount: batches.length, countsByCollection: counts };
+}
+
+module.exports = { legacyUuid, buildLegacyBatches, verifyLegacyBatches };
