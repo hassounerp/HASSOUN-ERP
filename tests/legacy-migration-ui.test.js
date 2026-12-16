@@ -17,7 +17,7 @@ function migrationHelper() {
     'globalThis.buildLegacyImportBatches = buildLegacyImportBatches;';
   const context = { TextEncoder };
   vm.runInNewContext(source, context);
-  return { build: context.buildLegacyImportBatches, allowlist: JSON.parse(setMatch[1]) };
+  return { build: context.buildLegacyImportBatches, allowlist: vm.runInNewContext(setMatch[1]) };
 }
 
 test('renderer migration allowlist exactly matches server policy', () => {
