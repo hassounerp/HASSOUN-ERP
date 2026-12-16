@@ -124,17 +124,26 @@ DECLARE
   debit_total numeric(18,2);
   credit_total numeric(18,2);
   journal_status text;
+  journal_total numeric(18,2);
+  journal_date_value date;
+  period_start date;
+  period_end date;
+  period_closed boolean;
+  inactive_lines integer;
 BEGIN
   IF TG_TABLE_NAME = 'hs_journals' THEN
     target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
   ELSE
     target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.journal_id ELSE NEW.journal_id END;
   END IF;
-  SELECT status INTO journal_status FROM hs_journals WHERE id=target_id;
-  SELECT count(*), COALESCE(sum(debit),0), COALESCE(sum(credit),0)
-    INTO line_count,debit_total,credit_total
-    FROM hs_journal_lines WHERE journal_id=target_id;
-  IF journal_status <> 'posted' OR line_count < 2 OR debit_total <= 0 OR debit_total <> credit_total THEN
+  SELECT j.status,j.total,j.journal_date,p.start_date,p.end_date,p.is_closed
+    INTO journal_status,journal_total,journal_date_value,period_start,period_end,period_closed
+    FROM hs_journals j JOIN hs_accounting_periods p ON p.id=j.period_id WHERE j.id=target_id;
+  SELECT count(*), COALESCE(sum(debit),0), COALESCE(sum(credit),0), count(*) FILTER (WHERE NOT a.is_active)
+    INTO line_count,debit_total,credit_total,inactive_lines
+    FROM hs_journal_lines l JOIN hs_accounts a ON a.code=l.account_code WHERE l.journal_id=target_id;
+  IF journal_status <> 'posted' OR period_closed OR journal_date_value < period_start OR journal_date_value > period_end
+     OR line_count < 2 OR debit_total <= 0 OR debit_total <> credit_total OR journal_total <> debit_total OR inactive_lines > 0 THEN
     RAISE EXCEPTION 'journal_not_balanced' USING ERRCODE = '23514';
   END IF;
   RETURN NULL;
