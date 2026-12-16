@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, ipcMain, shell, dialog, safeStorage, session }
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { pathToFileURL } = require('url');
 const bc = require('./backupcrypt');
 const sqlstore = require('./sqlstore');
 
@@ -68,12 +69,13 @@ function writeStore(payload) {
     return true;
   } catch (_) { return false; }
 }
-ipcMain.on('hs-store-load-sync', e => { e.returnValue = readStore() || (sql ? sql.load() : null); });
-ipcMain.on('hs-store-save-sync', (e, payload) => { const ok = writeStore(payload); if (ok && sql) { try { sql.save(payload); } catch (_) {} } e.returnValue = ok; });
+ipcMain.on('hs-store-load-sync', e => { if (!trustedRenderer(e)) { e.returnValue = null; return; } e.returnValue = readStore() || (sql ? sql.load() : null); });
+ipcMain.on('hs-store-save-sync', (e, payload) => { if (!trustedRenderer(e)) { e.returnValue = false; return; } const ok = writeStore(payload); if (ok && sql) { try { sql.save(payload); } catch (_) {} } e.returnValue = ok; });
 
-ipcMain.handle('hs-backup', (_e, text) => writeBackup(text));
-ipcMain.on('hs-backup-sync', (e, text) => { e.returnValue = writeBackup(text); });
-ipcMain.handle('hs-latest', () => {
+ipcMain.handle('hs-backup', (e, text) => trustedRenderer(e) ? writeBackup(text) : false);
+ipcMain.on('hs-backup-sync', (e, text) => { e.returnValue = trustedRenderer(e) ? writeBackup(text) : false; });
+ipcMain.handle('hs-latest', e => {
+  if (!trustedRenderer(e)) return null;
   const bpw = getBackupPass();
   if (bpw && fs.existsSync(path.join(backupDir(), 'latest.hbk'))) { try { return bc.readLatest(backupDir(), bpw); } catch (e) { return null; } }
   try { return fs.readFileSync(path.join(backupDir(), 'latest.json'), 'utf8'); } catch (e) { return null; }
@@ -84,10 +86,11 @@ function passFile() { const d = path.join(app.getPath('userData'), 'data'); fs.m
 function getBackupPass() {
   try { if (!safeStorage.isEncryptionAvailable()) return null; return safeStorage.decryptString(fs.readFileSync(passFile())); } catch (_) { return null; }
 }
-ipcMain.handle('hs-enc-status', () => ({ available: safeStorage.isEncryptionAvailable(), on: !!getBackupPass() }));
-ipcMain.handle('hs-latest-info', () => Object.assign(bc.latestInfo(backupDir()), { hasPass: !!getBackupPass() }));
-ipcMain.handle('hs-restore-enc', (_e, pw) => { try { return bc.readLatest(backupDir(), String(pw)); } catch (_) { return null; } });
-ipcMain.handle('hs-enc-set', (_e, pw) => {
+ipcMain.handle('hs-enc-status', e => trustedRenderer(e) ? ({ available: safeStorage.isEncryptionAvailable(), on: !!getBackupPass() }) : ({ available: false, on: false }));
+ipcMain.handle('hs-latest-info', e => trustedRenderer(e) ? Object.assign(bc.latestInfo(backupDir()), { hasPass: !!getBackupPass() }) : null);
+ipcMain.handle('hs-restore-enc', (e, pw) => { if (!trustedRenderer(e)) return null; try { return bc.readLatest(backupDir(), String(pw)); } catch (_) { return null; } });
+ipcMain.handle('hs-enc-set', (e, pw) => {
+  if (!trustedRenderer(e)) return { ok: false, error: 'untrusted_sender' };
   try {
     if (typeof pw !== 'string' || pw.length < 10) return { ok: false, error: 'weak-password' };
     if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: 'secure-storage-unavailable' };
@@ -127,9 +130,18 @@ function checkSqlite() {
   else { const s = sql.status(); msg = 'لقطات محفوظة: ' + s.snapshots + '\nسلامة القاعدة: ' + s.integrity + '\nآخر لقطة سليمة: ' + (s.latestValid ? 'نعم' : 'لا'); }
   dialog.showMessageBox({ message: msg });
 }
-ipcMain.handle('hs-open-folder', () => shell.openPath(backupDir()));
+ipcMain.handle('hs-open-folder', e => trustedRenderer(e) ? shell.openPath(backupDir()) : 'untrusted_sender');
 
 let win, splash = null, splashT0 = Date.now();
+
+// IPC is accepted only from the one trusted application window and its exact local document.
+function trustedRenderer(event) {
+  try {
+    const expectedUrl = pathToFileURL(path.join(__dirname, 'app', 'index.html')).href;
+    return !!win && !win.isDestroyed() && event.sender === win.webContents &&
+      !!event.senderFrame && event.senderFrame.url === expectedUrl;
+  } catch (_) { return false; }
+}
 function createSplash() {
   try {
     splash = new BrowserWindow({
