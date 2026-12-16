@@ -57,4 +57,5 @@ test('journal entries require at least two lines and exact debit-credit equality
     { accountCode: '1100', debit: '0', credit: '0' }
   ] }).error, 'invalid_journal_amount');
   assert.equal(validateJournal({ ...balanced, date: '2026-02-30' }).ok, false);
+  assert.equal(validateJournal({ ...balanced, lines: [{ accountCode: '1000', debit: '10', credit: '0', memo: { unexpected: true } }, { accountCode: '1100', debit: '0', credit: '10' }] }).error, 'invalid_journal_line');
 });
