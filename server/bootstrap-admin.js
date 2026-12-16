@@ -10,7 +10,7 @@ const scrypt = promisify(crypto.scrypt);
     throw new Error('Set DATABASE_URL, HS_ADMIN_USERNAME and HS_ADMIN_PASSWORD');
   }
   const username = HS_ADMIN_USERNAME.trim();
-  if (!/^[\\p{L}\\p{N}_.-]{3,40}$/u.test(username)) {
+  if (!/^[\p{L}\p{N}_.-]{3,40}$/u.test(username)) {
     throw new Error('Initial administrator username must be 3-40 letters, numbers, dots, underscores or hyphens');
   }
   if (HS_ADMIN_PASSWORD.length < 16 || HS_ADMIN_PASSWORD.length > 200) {
