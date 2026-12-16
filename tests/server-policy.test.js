@@ -15,7 +15,8 @@ test('admin can access all registered collections', () => {
   assert.equal(can(admin, 'users', 'r'), false, 'admin management uses dedicated endpoints, not generic records');
   assert.equal(can(admin, 'projects', 'w'), true);
   assert.equal(can(admin, 'projects', 'd'), true);
-  assert.equal(can({ role: 'accountant' }, 'supplierPayments', 'w'), false, 'accountant must match the legacy role matrix');
+  assert.equal(can({ role: 'accountant' }, 'supplierPayments', 'w'), true, 'accountant has supplier payment access in the ERP role matrix');
+  assert.equal(can({ role: 'storekeeper' }, 'supplierPayments', 'w'), true, 'storekeeper has supplier payment access in the ERP role matrix');
   assert.equal(can({ role: 'storekeeper' }, 'accounts', 'w'), false, 'storekeeper must not gain accounting access');
 });
 test('non-admin users can read normal modules but not admin-only modules', () => {
