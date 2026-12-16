@@ -6,6 +6,9 @@ const { can, allowedCollection } = require('../server/policy');
 test('unknown collections are never accessible', () => {
   assert.equal(allowedCollection('drop_table'), false);
   assert.equal(can({ role: 'admin' }, 'drop_table', 'r'), false);
+  assert.equal(allowedCollection('users'), false);
+  assert.equal(allowedCollection('audit'), false);
+  assert.equal(allowedCollection('reports'), false);
 });
 test('admin can access all registered collections', () => {
   const admin = { role: 'admin' };
