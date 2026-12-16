@@ -27,6 +27,34 @@ function formatBigCents(cents) {
   return (negative ? '-' : '') + (absolute / 100n).toString() + '.' + (absolute % 100n).toString().padStart(2, '0');
 }
 
+function summarizeBalanceSheet(rows, earningsValue) {
+  const sections = { assets: [], liabilities: [], equity: [] };
+  for (const row of rows) {
+    const net = toBigCents(row.debit_net);
+    if (net === null) throw new TypeError('invalid_balance_amount');
+    let section, amount;
+    if (row.account_type === 'asset') { section = 'assets'; amount = net; }
+    else if (row.account_type === 'liability') { section = 'liabilities'; amount = -net; }
+    else if (row.account_type === 'equity') { section = 'equity'; amount = -net; }
+    else continue;
+    sections[section].push({ ...row, balance: formatBigCents(amount) });
+  }
+  const sum = items => items.reduce((total, item) => total + toBigCents(item.balance), 0n);
+  const totalAssets = sum(sections.assets);
+  const totalLiabilities = sum(sections.liabilities);
+  const equityAccounts = sum(sections.equity);
+  const currentEarnings = toBigCents(earningsValue);
+  if (currentEarnings === null) throw new TypeError('invalid_earnings_amount');
+  const totalEquity = equityAccounts + currentEarnings;
+  return {
+    assets: { accounts: sections.assets, total: formatBigCents(totalAssets) },
+    liabilities: { accounts: sections.liabilities, total: formatBigCents(totalLiabilities) },
+    equity: { accounts: sections.equity, currentEarnings: formatBigCents(currentEarnings), total: formatBigCents(totalEquity) },
+    totalLiabilitiesAndEquity: formatBigCents(totalLiabilities + totalEquity),
+    balanced: totalAssets === totalLiabilities + totalEquity
+  };
+}
+
 function validDate(value) {
   if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
   const d = new Date(value + 'T00:00:00.000Z');
@@ -81,4 +109,4 @@ function validateJournal(input) {
   return { ok: true, journal: { date, description, reference: typeof input.reference === 'string' ? input.reference.trim().slice(0, 100) : '', lines, totalCents: debit } };
 }
 
-module.exports = { ACCOUNT_TYPES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validatePeriod, validateJournal };
+module.exports = { ACCOUNT_TYPES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validatePeriod, validateJournal, summarizeBalanceSheet };
