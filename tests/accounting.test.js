@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -97,4 +97,18 @@ test('journal source identity is optional but must be a supported module and UUI
   assert.equal(validateJournalSource({ sourceModule: 'client_payments' }).ok, false);
   assert.equal(validateJournalSource({ sourceModule: 'users', sourceRecordId: '11111111-1111-4111-8111-111111111111' }).ok, false);
   assert.equal(validateJournalSource({ sourceModule: 'expenses', sourceRecordId: 'not-a-uuid' }).ok, false);
+});
+
+test('client receipt posting requires a positive amount, valid date, and explicit cash/bank account', () => {
+  const receipt = buildClientReceiptJournal({ date: '2026-12-16', amount: 125.5, account: '1000', project: 'Project A' });
+  assert.equal(receipt.ok, true);
+  assert.deepEqual(receipt.journal.lines, [
+    { accountCode: '1000', debit: '125.50', credit: '0' },
+    { accountCode: '1100', debit: '0', credit: '125.50' }
+  ]);
+  assert.equal(receipt.journal.date, '2026-12-16');
+  assert.equal(buildClientReceiptJournal({ date: '2026-12-16', amount: 0, account: '1000' }).error, 'invalid_client_receipt_amount');
+  assert.equal(buildClientReceiptJournal({ date: '2026-02-30', amount: 10, account: '1000' }).error, 'invalid_client_receipt_date');
+  assert.equal(buildClientReceiptJournal({ date: '2026-12-16', amount: 10, account: '1100' }).error, 'invalid_client_receipt_cash_account');
+  assert.equal(buildClientReceiptJournal({ date: '2026-12-16', amount: 10 }).error, 'invalid_client_receipt_cash_account');
 });
