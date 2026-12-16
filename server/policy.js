@@ -3,8 +3,8 @@
 const ADMIN_ONLY = new Set(['users', 'audit', 'settings', 'backup']);
 const ROLE_WRITE = {
   admin: ['*'],
-  accountant: ['clients','projects','projectItems','clientPayments','expenses','subcontracts','subPayments','cheques','payroll'],
-  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves'],
+  accountant: ['clients','projects','projectItems','clientPayments','expenses','subcontracts','subPayments','cheques','payroll','supplierPayments'],
+  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves','supplierPayments'],
   hr: ['craftsmen','labor','employees','attendance','payroll'],
   viewer: []
 };
