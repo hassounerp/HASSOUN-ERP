@@ -1028,6 +1028,49 @@ app.post('/api/v1/accounting/sources/cheques/:id/settle', checkOrigin, writeLimi
   } finally { if(client)client.release(); }
 });
 
+app.post('/api/v1/accounting/sources/cheques/:id/reverse-returned', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (!canAccount(req, 'w') || !can(req.user, 'cheques', 'w')) return fail(res, 403, 'forbidden');
+  if (!isUuid(req.params.id)) return fail(res, 400, 'invalid_id');
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const source = await client.query("SELECT payload FROM hs_records WHERE collection='cheques' AND record_id=$1 AND deleted_at IS NULL FOR UPDATE", [req.params.id]);
+    if (!source.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'journal_source_not_found'); }
+    const record = source.rows[0].payload;
+    if (record.status !== 'مرتد') { await client.query('ROLLBACK'); return fail(res, 400, 'cheque_not_returned'); }
+    if (!accounting.validDate(record.returnDate)) { await client.query('ROLLBACK'); return fail(res, 400, 'invalid_cheque_return_date'); }
+    const original = await client.query("SELECT id,journal_no,journal_date,description,reference,total::text FROM hs_journals WHERE source_module='cheques' AND source_record_id=$1 AND status='posted' FOR UPDATE", [req.params.id]);
+    if (!original.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'cheque_settlement_journal_missing'); }
+    const already = await client.query("SELECT id,journal_no,journal_date,total::text FROM hs_journals WHERE reversal_of=$1", [original.rows[0].id]);
+    if (already.rowCount) { await client.query('COMMIT'); return res.json({ journal: already.rows[0], reversed: true, alreadyReversed: true }); }
+    const lines = await client.query("SELECT l.account_code,l.debit::text,l.credit::text,l.memo,a.is_active FROM hs_journal_lines l JOIN hs_accounts a ON a.code=l.account_code WHERE l.journal_id=$1 ORDER BY l.line_no", [original.rows[0].id]);
+    if (lines.rowCount < 2 || lines.rows.some(line => !line.is_active)) { await client.query('ROLLBACK'); return fail(res, 409, 'cheque_reversal_accounts_inactive'); }
+    const period = await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE', [record.returnDate]);
+    if (!period.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'accounting_period_missing'); }
+    if (period.rows[0].is_closed) { await client.query('ROLLBACK'); return fail(res, 409, 'accounting_period_closed'); }
+    const description = ('عكس قيد شيك مرتد رقم ' + String(record.number || '').trim()).slice(0, 500);
+    const reference = ('REV-' + String(record.number || '').trim()).slice(0, 100);
+    const head = await client.query("INSERT INTO hs_journals(period_id,journal_date,description,reference,reversal_of,total,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at,reversal_of", [period.rows[0].id,record.returnDate,description,reference,original.rows[0].id,original.rows[0].total,req.user.id]);
+    for (let i=0;i<lines.rows.length;i++) {
+      const line=lines.rows[i];
+      await client.query('INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit,memo) VALUES($1,$2,$3,$4,$5,$6)', [head.rows[0].id,i+1,line.account_code,line.credit,line.debit,('عكس: '+(line.memo||'')).slice(0,250)]);
+    }
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [head.rows[0].id]);
+    await client.query("INSERT INTO hs_audit(user_id,action,collection,record_id,details) VALUES($1,'returned_cheque_reversal','cheques',$2,$3)", [req.user.id,req.params.id,{journalId:head.rows[0].id,journalNo:head.rows[0].journal_no,reversalOf:original.rows[0].id,total:original.rows[0].total}]);
+    await client.query('COMMIT');
+    res.status(201).json({journal:head.rows[0],reversed:true,alreadyReversed:false});
+  } catch(e) {
+    if(client)try{await client.query('ROLLBACK')}catch(_){}
+    if(e.code==='23505'&&e.constraint==='hs_journals_reversal_of_key') {
+      const existing=await pool.query("SELECT id,journal_no,journal_date,total::text FROM hs_journals WHERE reversal_of=(SELECT id FROM hs_journals WHERE source_module='cheques' AND source_record_id=$1)",[req.params.id]);
+      if(existing.rowCount)return res.json({journal:existing.rows[0],reversed:true,alreadyReversed:true});
+      return fail(res,409,'cheque_already_reversed');
+    }
+    next(e);
+  } finally { if(client)client.release(); }
+});
+
 app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
   const checked=accounting.validateJournal(req.body);
