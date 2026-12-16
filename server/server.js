@@ -502,8 +502,8 @@ app.get('/api/v1/accounting/reports/trial-balance', currentSession, async (req, 
       LEFT JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted'
       GROUP BY a.code ORDER BY a.code
     `,[asOf]);
-    const totals=q.rows.reduce((t,row)=>({debit:t.debit+Number(row.debit_balance),credit:t.credit+Number(row.credit_balance)}),{debit:0,credit:0});
-    res.json({asOf,accounts:q.rows,totals:{debit:totals.debit.toFixed(2),credit:totals.credit.toFixed(2),balanced:Math.abs(totals.debit-totals.credit)<0.005}});
+    const totals=q.rows.reduce((t,row)=>({debit:t.debit+accounting.toBigCents(row.debit_balance),credit:t.credit+accounting.toBigCents(row.credit_balance)}),{debit:0n,credit:0n});
+    res.json({asOf,accounts:q.rows,totals:{debit:accounting.formatBigCents(totals.debit),credit:accounting.formatBigCents(totals.credit),balanced:totals.debit===totals.credit}});
   } catch(e){next(e)}
 });
 app.get('/api/v1/accounting/reports/income-statement', currentSession, async (req, res, next) => {
@@ -520,9 +520,9 @@ app.get('/api/v1/accounting/reports/income-statement', currentSession, async (re
       WHERE a.account_type IN ('revenue','expense') AND j.journal_date BETWEEN $1 AND $2
       GROUP BY a.code ORDER BY a.account_type,a.code
     `,[from,to]);
-    const revenue=q.rows.filter(x=>x.account_type==='revenue').reduce((s,x)=>s+Number(x.net_amount),0);
-    const expenses=q.rows.filter(x=>x.account_type==='expense').reduce((s,x)=>s-Number(x.net_amount),0);
-    res.json({from,to,lines:q.rows,revenue:revenue.toFixed(2),expenses:expenses.toFixed(2),netIncome:(revenue-expenses).toFixed(2)});
+    const revenue=q.rows.filter(x=>x.account_type==='revenue').reduce((s,x)=>s+accounting.toBigCents(x.net_amount),0n);
+    const expenses=q.rows.filter(x=>x.account_type==='expense').reduce((s,x)=>s-accounting.toBigCents(x.net_amount),0n);
+    res.json({from,to,lines:q.rows,revenue:accounting.formatBigCents(revenue),expenses:accounting.formatBigCents(expenses),netIncome:accounting.formatBigCents(revenue-expenses)});
   } catch(e){next(e)}
 });
 app.get('/api/v1/accounting/reports/general-ledger/:code', currentSession, async (req, res, next) => {
@@ -544,10 +544,10 @@ app.get('/api/v1/accounting/reports/general-ledger/:code', currentSession, async
       WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
       ORDER BY j.journal_date,j.journal_no,l.line_no LIMIT 1000
     `,[code,from,to]);
-    const openingNet=Number(opening.rows[0].debit)-Number(opening.rows[0].credit);
+    const openingNet=accounting.toBigCents(opening.rows[0].debit)-accounting.toBigCents(opening.rows[0].credit);
     let running=openingNet;
-    const entries=lines.rows.map(line=>{running+=Number(line.debit)-Number(line.credit);return {...line,runningBalance:running.toFixed(2)}});
-    res.json({account:account.rows[0],from,to,openingBalance:openingNet.toFixed(2),entries,closingBalance:running.toFixed(2),truncated:lines.rowCount===1000});
+    const entries=lines.rows.map(line=>{running+=accounting.toBigCents(line.debit)-accounting.toBigCents(line.credit);return {...line,runningBalance:accounting.formatBigCents(running)}});
+    res.json({account:account.rows[0],from,to,openingBalance:accounting.formatBigCents(openingNet),entries,closingBalance:accounting.formatBigCents(running),truncated:lines.rowCount===1000});
   } catch(e){next(e)}
 });
 
