@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildClientCertificateJournal, buildSubcontractCertificateJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -246,4 +246,19 @@ test('returned cheque reversal rejects invalid status/date and malformed origina
   assert.equal(buildReturnedChequeReversalJournal({ ...record, status: 'مرتد', returnDate: '2026-02-30' }, lines).error, 'invalid_cheque_return_date');
   assert.equal(buildReturnedChequeReversalJournal({ ...record, status: 'مرتد' }, []).error, 'cheque_settlement_journal_missing');
   assert.equal(buildReturnedChequeReversalJournal({ ...record, status: 'مرتد' }, [{ account_code: '1010', debit: '10', credit: '10' }, lines[1]]).error, 'invalid_cheque_original_line');
+});
+
+test('approved client certificate posts receivable against project revenue', () => {
+  const r=buildClientCertificateJournal({status:'معتمد',date:'2026-12-16',amount:'12500.75',client:'العميل',project:'مشروع أ',certificateNo:'IPC-01',receivableAccount:'1100',revenueAccount:'4000'});
+  assert.equal(r.ok,true); assert.deepEqual(r.expectedTypes,{debit:'asset',credit:'revenue'});
+  assert.deepEqual(r.journal.lines,[{accountCode:'1100',debit:'12500.75',credit:'0'},{accountCode:'4000',debit:'0',credit:'12500.75'}]);
+  assert.equal(buildClientCertificateJournal({status:'مسودة',date:'2026-12-16',amount:100,client:'عميل',project:'مشروع',certificateNo:'1'}).error,'client_certificate_not_approved');
+  assert.equal(buildClientCertificateJournal({status:'معتمد',date:'2026-12-16',amount:0,client:'عميل',project:'مشروع',certificateNo:'1'}).error,'invalid_client_certificate_amount');
+});
+test('approved subcontract certificate posts project cost against contractor liability', () => {
+  const r=buildSubcontractCertificateJournal({status:'معتمد',date:'2026-12-16',amount:'8400',contractor:'مقاول الباطن',project:'مشروع ب',certificateNo:'SC-07',costAccount:'5000',liabilityAccount:'2100'});
+  assert.equal(r.ok,true); assert.deepEqual(r.expectedTypes,{debit:'expense',credit:'liability'});
+  assert.deepEqual(r.journal.lines,[{accountCode:'5000',debit:'8400.00',credit:'0'},{accountCode:'2100',debit:'0',credit:'8400.00'}]);
+  assert.equal(buildSubcontractCertificateJournal({status:'غير معتمد',date:'2026-12-16',amount:100,contractor:'مقاول',project:'مشروع',certificateNo:'1'}).error,'subcontract_certificate_not_approved');
+  assert.equal(buildSubcontractCertificateJournal({status:'معتمد',date:'2026-12-16',amount:100,contractor:'',project:'مشروع',certificateNo:'1'}).error,'invalid_subcontract_certificate_identity');
 });
