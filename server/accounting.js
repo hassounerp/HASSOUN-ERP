@@ -151,6 +151,35 @@ function buildClientReceiptJournal(record) {
   };
 }
 
+function buildPurchaseJournal(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_purchase' };
+  if (!validDate(record.date)) return { ok: false, error: 'invalid_purchase_date' };
+  const qty = Number(record.qty), priceCents = toCents(record.price);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1e9 || priceCents === null || priceCents <= 0) return { ok: false, error: 'invalid_purchase_amount' };
+  const totalCents = Math.round(qty * priceCents);
+  if (!Number.isSafeInteger(totalCents) || totalCents <= 0) return { ok: false, error: 'invalid_purchase_amount' };
+  const debitAccountCode = typeof record.purchaseAccount === 'string' ? record.purchaseAccount.trim() : '';
+  if (!/^[0-9A-Za-z._-]{2,30}$/.test(debitAccountCode)) return { ok: false, error: 'invalid_purchase_debit_account' };
+  const payment = typeof record.payment === 'string' ? record.payment.trim() : '';
+  let creditAccountCode;
+  if (payment === 'آجل') creditAccountCode = '2000';
+  else if (payment === 'نقدي' || payment === 'تحويل') {
+    creditAccountCode = typeof record.account === 'string' ? record.account.trim() : '';
+    if (!/^[0-9A-Za-z._-]{2,30}$/.test(creditAccountCode)) return { ok: false, error: 'invalid_purchase_cash_account' };
+  } else return { ok: false, error: 'invalid_purchase_payment_method' };
+  if (debitAccountCode === creditAccountCode) return { ok: false, error: 'invalid_purchase_accounts' };
+  const item = typeof record.item === 'string' ? record.item.trim() : '';
+  if (!item || item.length > 160) return { ok: false, error: 'invalid_purchase_item' };
+  const supplier = typeof record.supplier === 'string' ? record.supplier.trim() : '';
+  if (!supplier || supplier.length > 160) return { ok: false, error: 'invalid_purchase_supplier' };
+  const invoice = typeof record.invoice === 'string' ? record.invoice.trim() : '';
+  const amount = String(Math.floor(totalCents / 100)) + '.' + String(totalCents % 100).padStart(2, '0');
+  return { ok: true, journal: { date: record.date, description: ('فاتورة مشتريات - ' + supplier + ' - ' + item + (invoice ? ' - ' + invoice : '')).slice(0, 500), reference: invoice.slice(0, 100), lines: [
+    { accountCode: debitAccountCode, debit: amount, credit: '0' },
+    { accountCode: creditAccountCode, debit: '0', credit: amount }
+  ] } };
+}
+
 function buildSubcontractorPaymentJournal(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_subcontractor_payment' };
   const amountCents = toCents(record.amount);
@@ -227,4 +256,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, summarizeBalanceSheet };
