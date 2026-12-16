@@ -70,6 +70,7 @@
 - `POST /api/v1/accounting/periods/:id/close`
 - `GET /api/v1/accounting/journals`
 - `GET /api/v1/accounting/journals/:id`
+- `POST /api/v1/accounting/journals/:id/reverse` (ينشئ قيداً عكسياً مرة واحدة دون تعديل الأصل)
 - `POST /api/v1/accounting/journals`
 - `GET /api/v1/accounting/reports/trial-balance?asOf=YYYY-MM-DD`
 - `GET /api/v1/accounting/reports/income-statement?from=YYYY-MM-DD&to=YYYY-MM-DD`
