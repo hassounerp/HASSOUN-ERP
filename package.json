@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.2.2",
-  "description": "HASSOUN ERP 11.2.2 - first administrator setup and Windows fixes",
+  "version": "11.2.3",
+  "description": "HASSOUN ERP 11.2.3 - central-session read-only safety",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
