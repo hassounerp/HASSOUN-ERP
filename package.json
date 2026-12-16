@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.3.0",
-  "description": "HASSOUN ERP 11.3.0 - central administrator user management",
+  "version": "11.3.1",
+  "description": "HASSOUN ERP 11.3.1 - first admin bootstrap and delegated user management",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
