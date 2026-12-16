@@ -95,7 +95,11 @@ DECLARE
   debit_total numeric(18,2);
   credit_total numeric(18,2);
 BEGIN
-  target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.journal_id ELSE NEW.journal_id END;
+  IF TG_TABLE_NAME = 'hs_journals' THEN
+    target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
+  ELSE
+    target_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.journal_id ELSE NEW.journal_id END;
+  END IF;
   SELECT count(*), COALESCE(sum(debit),0), COALESCE(sum(credit),0)
     INTO line_count,debit_total,credit_total
     FROM hs_journal_lines WHERE journal_id=target_id;
