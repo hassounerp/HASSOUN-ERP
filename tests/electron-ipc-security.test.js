@@ -12,6 +12,11 @@ test('Electron IPC handlers enforce the trusted renderer boundary', () => {
   assert.equal(guards.length, registrations.length, 'every IPC entry point must validate its sender');
   assert.match(source, /event\.sender === win\.webContents/);
   assert.match(source, /event\.senderFrame\.url === expectedUrl/);
+  for (const channel of ['hs-api-config-get', 'hs-api-config-set', 'hs-api-login', 'hs-api-request', 'hs-api-logout']) {
+    assert.ok(source.includes("ipcMain.handle('" + channel + "'"), channel);
+  }
+  assert.match(source, /safeStorage\\.encryptString\\(token\\)/);
+  assert.match(source, /safeStorage\\.decryptString\\(fs\\.readFileSync\\(apiTokenFile\\(\\)\\)\\)/);
 });
 
 
