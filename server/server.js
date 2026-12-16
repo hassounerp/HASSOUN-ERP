@@ -85,7 +85,7 @@ app.post('/api/v1/auth/login', checkOrigin, loginLimiter, async (req, res, next)
     const username = typeof req.body.username === 'string' ? req.body.username.trim().slice(0, 80) : '';
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!username || password.length < 1 || password.length > 200) return fail(res, 400, 'invalid_credentials');
-    const q = await pool.query('SELECT id,username,password_salt,password_hash,role,permissions,is_active FROM hs_users WHERE username_norm=lower($1)', [username]);
+    const q = await pool.query('SELECT id,username,password_salt,password_hash,role,permissions,is_active,can_manage_users FROM hs_users WHERE username_norm=lower($1)', [username]);
     if (!q.rowCount || !q.rows[0].is_active) { await scrypt(password, Buffer.alloc(16, 7), 64); return fail(res, 401, 'invalid_credentials'); }
     const user = q.rows[0];
     const actual = await scrypt(password, user.password_salt, 64);
