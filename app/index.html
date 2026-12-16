@@ -25,7 +25,7 @@ main{min-width:0}.top{height:76px;background:#ffffffd9;backdrop-filter:blur(12px
  <div class="navlabel">القائمة الرئيسية</div><nav class="nav" id="nav"></nav>
  <div class="sidefoot">HASSOUN ERP — نظام إدارة أعمال المقاولات<br>البيانات محفوظة على هذا الجهاز</div>
 </aside>
-<main><header class="top"><div style="display:flex;align-items:center;gap:12px"><button class="btn secondary mobilemenu" onclick="toggleSide()">☰</button><img class="hd-mark" src="assets/mark.png" alt=""><div><h1 id="pageTitle">HASSOUN ERP</h1><small id="today"></small></div></div><div class="topright"><img class="hd-word" src="assets/wordmark.png" alt="HASSOUN ERP"><button class="btn secondary small" onclick="backup()">⬇ نسخة احتياطية</button><div class="avatar" title="المستخدم المحلي">H</div></div></header>
+<main><header class="top"><div style="display:flex;align-items:center;gap:12px"><button class="btn secondary mobilemenu" onclick="toggleSide()">☰</button><img class="hd-mark" src="assets/mark.png" alt=""><div><h1 id="pageTitle">HASSOUN ERP</h1><small id="today"></small></div></div><div class="topright"><img class="hd-word" src="assets/wordmark.png" alt="HASSOUN ERP"><button class="btn secondary small" onclick="openGlobalSearch()" title="بحث شامل (Ctrl+K)">⌕ بحث شامل</button><button class="btn secondary small" onclick="backup()">⬇ نسخة احتياطية</button><div class="avatar" title="المستخدم المحلي">H</div></div></header>
 <section class="content" id="content"></section></main></div>
 <div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><h3 id="modalTitle">إضافة سجل</h3><button class="x" onclick="closeModal()">✕</button></div><form id="recordForm"><div class="formgrid" id="formFields"></div><div class="modalfoot"><button type="button" class="btn secondary" onclick="closeModal()">إلغاء</button><button class="btn" type="submit">حفظ البيانات</button></div></form></div></div>
 <div class="toast" id="toast"></div>
@@ -571,6 +571,58 @@ function treasuryPage(c){c.innerHTML=`<div class="welcome"><div><h2>الخزين
 const _rd110=render;render=function(){if(SES&&active==='treasury'){document.getElementById('pageTitle').textContent='الخزينة والبنوك';return treasuryPage(document.getElementById('content'))}_rd110();
  if(SES&&active==='dashboard'&&!document.getElementById('cashPanel')&&rows('accounts').length){const A=accBalances().sort((x,y)=>y.bal-x.bal).slice(0,5),T=sum(accBalances(),x=>x.bal);
   document.getElementById('content').insertAdjacentHTML('beforeend',`<div class="panel" id="cashPanel" style="padding:18px;margin-top:18px"><div class="chead"><b>السيولة الحالية</b><span class="muted">${money(T)}</span></div>${A.map(x=>`<div class="rrow"><span class="rn">${esc(x.n)}</span><span class="rbar"></span><span class="rv">${money(x.bal)}</span></div>`).join('')}</div>`)}};
+
+
+/* HASSOUN global search: searches readable records across all registered UI modules. */
+let globalSearchResults=[];
+function openGlobalSearch(){
+ if(!me())return;
+ let layer=document.getElementById('globalSearchLayer');
+ if(!layer){
+  layer=document.createElement('div');layer.id='globalSearchLayer';
+  layer.style.cssText='position:fixed;inset:0;z-index:10020;background:#071426b8;display:grid;place-items:start center;padding:8vh 14px 20px;direction:rtl';
+  layer.innerHTML='<section style="width:min(760px,100%);max-height:82vh;overflow:hidden;background:var(--panel,#fff);border:1px solid var(--line,#e5ebf3);border-radius:16px;box-shadow:0 24px 80px #0005"><div style="padding:16px;border-bottom:1px solid var(--line,#e5ebf3);display:flex;gap:10px;align-items:center"><input id="globalSearchInput" type="search" placeholder="ابحث عن عميل أو مشروع أو فاتورة أو صنف..." style="flex:1;min-width:0;padding:13px;border:1px solid var(--line,#e5ebf3);border-radius:10px;outline:none"><button class="btn secondary" onclick="closeGlobalSearch()">إغلاق</button></div><div id="globalSearchResults" style="padding:10px 16px;overflow:auto;max-height:65vh"><div class="empty">اكتب كلمتين على الأقل للبحث في السجلات المتاحة لك.</div></div><div style="padding:9px 16px;color:var(--muted,#718096);font-size:11px;border-top:1px solid var(--line,#e5ebf3)">البحث محلي على هذا الجهاز، ويعرض فقط الوحدات التي تملك صلاحية قراءتها.</div></section>';
+  layer.addEventListener('click',e=>{if(e.target===layer)closeGlobalSearch()});
+  document.body.appendChild(layer);
+ }
+ layer.style.display='grid';
+ const input=document.getElementById('globalSearchInput');input.value='';
+ document.getElementById('globalSearchResults').innerHTML='<div class="empty">اكتب كلمتين على الأقل للبحث في السجلات المتاحة لك.</div>';
+ input.oninput=()=>runGlobalSearch(input.value);
+ input.focus();
+}
+function closeGlobalSearch(){const layer=document.getElementById('globalSearchLayer');if(layer)layer.style.display='none'}
+function runGlobalSearch(query){
+ const q=String(query||'').trim().toLocaleLowerCase();
+ const box=document.getElementById('globalSearchResults');
+ if(!box)return;
+ if(q.length<2){box.innerHTML='<div class="empty">اكتب حرفين على الأقل لبدء البحث.</div>';globalSearchResults=[];return}
+ const found=[];
+ for(const m of modules){
+  if(!m||!Array.isArray(m.fields)||!can(m.id,'r'))continue;
+  const data=rows(m.id);if(!Array.isArray(data))continue;
+  data.forEach((record,index)=>{
+   if(!record||typeof record!=='object')return;
+   const searchable=m.fields.map(f=>String(record[f[0]]??'')).join(' ').toLocaleLowerCase();
+   if(searchable.includes(q)){
+    const summary=m.fields.slice(0,3).map(f=>String(record[f[0]]??'').trim()).filter(Boolean).join(' • ');
+    found.push({moduleId:m.id,moduleName:m.name,index,summary,query:q});
+   }
+  });
+ }
+ globalSearchResults=found.slice(0,40);
+ box.innerHTML=globalSearchResults.length?globalSearchResults.map((r,i)=>'<button type="button" class="global-search-result" onclick="openGlobalSearchResult('+i+')" style="display:block;width:100%;text-align:right;padding:12px;border:0;border-bottom:1px solid var(--line,#e5ebf3);background:transparent;color:inherit;cursor:pointer"><b>'+escH(r.moduleName)+'</b><div style="font-size:12px;color:var(--muted,#718096);margin-top:4px">'+escH(r.summary||'سجل بدون وصف')+'</div></button>').join(''):'<div class="empty">لا توجد نتائج مطابقة في السجلات التي يمكنك قراءتها.</div>';
+ if(found.length>40)box.insertAdjacentHTML('beforeend','<div class="hint">يتم عرض أول 40 نتيجة فقط؛ أضف تفاصيل أكثر لتضييق البحث.</div>');
+}
+function openGlobalSearchResult(index){
+ const item=globalSearchResults[index];if(!item)return;
+ closeGlobalSearch();go(item.moduleId);
+ setTimeout(()=>{const input=document.getElementById('q');if(input){input.value=item.query;filterTable()}},0);
+}
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openGlobalSearch()}
+ if(e.key==='Escape')closeGlobalSearch();
+});
 
 navBuild();render();
 </script></body></html>
