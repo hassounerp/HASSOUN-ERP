@@ -13,6 +13,16 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
       "INSERT INTO hs_accounting_periods(name,start_date,end_date) VALUES('Integration FY','2026-01-01','2026-12-31') RETURNING id"
     );
 
+    // Database-level protection: overlapping periods are rejected even outside the API.
+    await assert.rejects(
+      client.query("INSERT INTO hs_accounting_periods(name,start_date,end_date) VALUES('Overlapping FY','2026-06-01','2027-05-31')"),
+      error => error.code === '23P01'
+    );
+    const nextPeriod = await client.query(
+      "INSERT INTO hs_accounting_periods(name,start_date,end_date) VALUES('Next FY','2027-01-01','2027-12-31') RETURNING id"
+    );
+    assert.ok(nextPeriod.rows[0].id);
+
     await client.query('BEGIN');
     const journal = await client.query(
       "INSERT INTO hs_journals(period_id,journal_date,description,total) VALUES($1,'2026-03-01','Integration balanced journal','100.00') RETURNING id",
