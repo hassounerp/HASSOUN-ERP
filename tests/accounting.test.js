@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validatePeriod, validateJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -78,4 +78,13 @@ test('journal entries require at least two lines and exact debit-credit equality
   ] }).error, 'invalid_journal_amount');
   assert.equal(validateJournal({ ...balanced, date: '2026-02-30' }).ok, false);
   assert.equal(validateJournal({ ...balanced, lines: [{ accountCode: '1000', debit: '10', credit: '0', memo: { unexpected: true } }, { accountCode: '1100', debit: '0', credit: '10' }] }).error, 'invalid_journal_line');
+});
+
+test('chart account updates validate partial fields without allowing code or type changes', () => {
+  const current = { code: '1000', name: 'Cash', account_type: 'asset', parent_code: null, is_active: true };
+  assert.deepEqual(validateAccountUpdate({ name: 'Main cash' }, current), { ok: true, account: { code: '1000', name: 'Main cash', parentCode: null, isActive: true } });
+  assert.equal(validateAccountUpdate({ parentCode: '1000' }, current).error, 'invalid_parent_account');
+  assert.equal(validateAccountUpdate({ isActive: 'false' }, current).error, 'invalid_account_active');
+  assert.equal(validateAccountUpdate({}, current).error, 'empty_account_update');
+  assert.equal(validateAccountUpdate({ name: 'x' }, current).ok, false);
 });
