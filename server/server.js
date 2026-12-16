@@ -6,7 +6,8 @@ const rateLimit = require('express-rate-limit');
 const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
-const { can, allowedCollection, COLLECTIONS } = require('./policy');
+const { can, allowedCollection } = require('./policy');
+const { validPermissions, isUuid, parseLimit } = require('./validation');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -35,17 +36,7 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHe
 const writeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
 
 function fail(res, status, code) { return res.status(status).json({ error: code }); }
-function validPermissions(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  for (const [collection, rule] of Object.entries(value)) {
-    if (!COLLECTIONS.has(collection) || !rule || typeof rule !== 'object' || Array.isArray(rule)) return false;
-    if (Object.keys(rule).some(key => !['r','w','d'].includes(key))) return false;
-    if (Object.values(rule).some(flag => typeof flag !== 'boolean')) return false;
-    if (rule.w && !rule.r) return false;
-    if (rule.d && (!rule.w || !rule.r)) return false;
-  }
-  return true;
-}
+
 function checkOrigin(req, res, next) {
   const origin = req.get('origin');
   const expected = process.env.APP_ORIGIN;
@@ -122,8 +113,7 @@ app.get('/api/v1/records/:collection', currentSession, async (req, res, next) =>
     const collection = req.params.collection;
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
     if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
-    const requestedLimit = Number(req.query.limit);
-    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(500, requestedLimit) : 200;
+    const limit = parseLimit(req.query.limit);
     const after = req.query.after === undefined ? 0 : Number(req.query.after);
     if (!Number.isSafeInteger(after) || after < 0) return fail(res, 400, 'invalid_cursor');
     const q = await pool.query(
@@ -145,7 +135,7 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     const body = req.body || {};
     const id = body.id;
     const data = body.data;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id || ''))) return fail(res, 400, 'invalid_id');
+    if (!isUuid(String(id || ''))) return fail(res, 400, 'invalid_id');
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'invalid_record');
     await client.query('BEGIN');
     const old = await client.query('SELECT version FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
@@ -182,7 +172,7 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
     client = await pool.connect();
     const { collection, id } = req.params;
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return fail(res, 400, 'invalid_id');
+    if (!isUuid(id)) return fail(res, 400, 'invalid_id');
     if (!can(req.user, collection, 'd')) return fail(res, 403, 'forbidden');
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
