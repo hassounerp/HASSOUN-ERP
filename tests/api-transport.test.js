@@ -44,7 +44,7 @@ test('API transport stores the session outside the renderer and clears it on 401
       headers: { getSetCookie: () => ['hs_session=' + token + '; Path=/api; HttpOnly'] },
       json: async () => ({ user: { username: 'owner' } })
     };
-    if (url.endsWith('/auth/me') && !saved) return { ok: false, status: 401, json: async () => ({ error: 'unauthorized' }) };
+    if (url.endsWith('/auth/me')) return { ok: false, status: 401, json: async () => ({ error: 'unauthorized' }) };
     return { ok: true, status: 204, json: async () => null };
   };
   const api = createApiTransport({
@@ -60,6 +60,7 @@ test('API transport stores the session outside the renderer and clears it on 401
   assert.equal(saved, token);
   assert.equal(calls[0].init.headers.Origin, 'https://desktop.example.com');
   assert.equal(calls[0].init.redirect, 'error');
+  assert.equal(calls[1].init.headers.Authorization, 'Bearer ' + token);
   await assert.rejects(api.request('/api/v1/auth/me'), /unauthorized/);
   assert.equal(saved, null);
   assert.equal(cleared, 1);
