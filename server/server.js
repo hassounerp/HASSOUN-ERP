@@ -123,8 +123,9 @@ app.get('/api/v1/records/:collection', currentSession, async (req, res, next) =>
 });
 
 app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const collection = req.params.collection;
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
     if (!can(req.user, collection, 'w')) return fail(res, 403, 'forbidden');
@@ -140,37 +141,44 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'version_conflict', currentVersion: old.rows[0].version });
       }
-      const updated = await client.query('UPDATE hs_records SET payload=$3,version=version+1,change_seq=nextval('hs_record_change_seq'),updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at', [collection,id,data,req.user.id]);
+      const updated = await client.query(`UPDATE hs_records SET payload=$3,version=version+1,change_seq=nextval('hs_record_change_seq'),updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at`, [collection,id,data,req.user.id]);
       await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'update',collection,id]);
       await client.query('COMMIT');
       return res.json({ record: { id: updated.rows[0].record_id, data: updated.rows[0].payload, version: updated.rows[0].version, updatedAt: updated.rows[0].updated_at, deletedAt: updated.rows[0].deleted_at } });
     }
     if (req.get('if-match')) { await client.query('ROLLBACK'); return fail(res, 409, 'record_missing'); }
-    const inserted = await client.query('INSERT INTO hs_records(collection,record_id,payload,created_by,updated_by) VALUES($1,$2,$3,$4,$4) RETURNING record_id,payload,version,updated_at,deleted_at', [collection,id,data,req.user.id]);
+    let inserted;
+    try {
+      inserted = await client.query('INSERT INTO hs_records(collection,record_id,payload,created_by,updated_by) VALUES($1,$2,$3,$4,$4) RETURNING record_id,payload,version,updated_at,deleted_at', [collection,id,data,req.user.id]);
+    } catch (e) {
+      if (e.code === '23505') { await client.query('ROLLBACK'); return fail(res, 409, 'record_already_exists'); }
+      throw e;
+    }
     await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'create',collection,id]);
     await client.query('COMMIT');
     res.status(201).json({ record: { id: inserted.rows[0].record_id, data: inserted.rows[0].payload, version: inserted.rows[0].version, updatedAt: inserted.rows[0].updated_at, deletedAt: inserted.rows[0].deleted_at } });
   } catch (e) {
     try { await client.query('ROLLBACK'); } catch (_) {}
     next(e);
-  } finally { client.release(); }
+  } finally { if (client) client.release(); }
 });
 app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const { collection, id } = req.params;
     if (!allowedCollection(collection)) return fail(res, 404, 'unknown_collection');
     if (!can(req.user, collection, 'd')) return fail(res, 403, 'forbidden');
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
     await client.query('BEGIN');
-    const q = await client.query('UPDATE hs_records SET version=version+1,change_seq=nextval('hs_record_change_seq'),deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version', [collection,id,expected,req.user.id]);
+    const q = await client.query(`UPDATE hs_records SET version=version+1,change_seq=nextval('hs_record_change_seq'),deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version`, [collection,id,expected,req.user.id]);
     if (!q.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'version_conflict_or_missing'); }
     await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'delete',collection,id]);
     await client.query('COMMIT');
     res.status(204).end();
   } catch (e) { try { await client.query('ROLLBACK'); } catch (_) {} next(e); }
-  finally { client.release(); }
+  finally { if (client) client.release(); }
 });
 
 app.get('/api/v1/users', currentSession, async (req, res, next) => {
@@ -196,19 +204,42 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
   } catch (e) { if (e.code === '23505') return fail(res, 409, 'username_exists'); next(e); }
 });
 app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  const client = await pool.connect().catch(next);
+  if (!client) return;
   try {
     if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
     const { role, permissions, isActive } = req.body || {};
     if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
     if (permissions !== undefined && (!permissions || typeof permissions !== 'object' || Array.isArray(permissions))) return fail(res, 400, 'invalid_permissions');
     if (isActive !== undefined && typeof isActive !== 'boolean') return fail(res, 400, 'invalid_active');
-    const q = await pool.query('UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),updated_at=now() WHERE id=$1 RETURNING id,username,role,permissions,is_active', [req.params.id,role || null,permissions || null,isActive === undefined ? null : isActive]);
-    if (!q.rowCount) return fail(res, 404, 'user_not_found');
-    await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_update',{ targetUserId: req.params.id }]);
-    res.json({ user: q.rows[0] });
-  } catch (e) { next(e); }
-});
 
+    await client.query('BEGIN');
+    // Serialize administrator changes so concurrent requests cannot remove the final active admin.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_active_admin_guard'))");
+    const target = await client.query('SELECT id,role,is_active FROM hs_users WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!target.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'user_not_found'); }
+    const current = target.rows[0];
+    const nextRole = role === undefined ? current.role : role;
+    const nextActive = isActive === undefined ? current.is_active : isActive;
+    if (current.role === 'admin' && current.is_active && (nextRole !== 'admin' || !nextActive)) {
+      const others = await client.query("SELECT count(*)::int AS count FROM hs_users WHERE role='admin' AND is_active=true AND id<>$1", [req.params.id]);
+      if (others.rows[0].count < 1) {
+        await client.query('ROLLBACK');
+        return fail(res, 409, 'last_active_admin');
+      }
+    }
+    const q = await client.query(
+      'UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),updated_at=now() WHERE id=$1 RETURNING id,username,role,permissions,is_active',
+      [req.params.id, role || null, permissions || null, isActive === undefined ? null : isActive]
+    );
+    await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_update',{ targetUserId: req.params.id }]);
+    await client.query('COMMIT');
+    res.json({ user: q.rows[0] });
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    next(e);
+  } finally { client.release(); }
+});
 app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
