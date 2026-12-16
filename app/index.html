@@ -853,7 +853,10 @@ async function centralResetPassword(id){
 const _v113Render=render;
 render=function(){
  _v113Render();
- if(active==='users'&&AUTH_MODE==='server')centralUsersPage(document.getElementById('content'));
+ if(active==='users'){
+  if(AUTH_MODE==='server')centralUsersPage(document.getElementById('content'));
+  else usersPage(document.getElementById('content'));
+ }
 };
 
 navBuild();render();
