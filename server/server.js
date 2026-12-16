@@ -610,16 +610,31 @@ app.get('/api/v1/accounting/reports/general-ledger/:code', currentSession, async
       FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
       WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date<$2
     `,[code,from]);
-    const lines=await pool.query(`
-      SELECT j.journal_no,j.journal_date,j.description,j.reference,l.debit::text,l.credit::text,l.memo
-      FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
-      WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
-      ORDER BY j.journal_date,j.journal_no,l.line_no LIMIT 1000
-    `,[code,from,to]);
+    const [lines, closing, count] = await Promise.all([
+      pool.query(`
+        SELECT j.journal_no,j.journal_date,j.description,j.reference,l.debit::text,l.credit::text,l.memo
+        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
+        ORDER BY j.journal_date,j.journal_no,l.line_no LIMIT 1000
+      `,[code,from,to]),
+      pool.query(`
+        SELECT COALESCE(SUM(l.debit),0)::numeric(18,2)::text AS debit,
+               COALESCE(SUM(l.credit),0)::numeric(18,2)::text AS credit
+        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date<=$2
+      `,[code,to]),
+      pool.query(`
+        SELECT count(*)::int AS total
+        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
+      `,[code,from,to])
+    ]);
     const openingNet=accounting.toBigCents(opening.rows[0].debit)-accounting.toBigCents(opening.rows[0].credit);
     let running=openingNet;
     const entries=lines.rows.map(line=>{running+=accounting.toBigCents(line.debit)-accounting.toBigCents(line.credit);return {...line,runningBalance:accounting.formatBigCents(running)}});
-    res.json({account:account.rows[0],from,to,openingBalance:accounting.formatBigCents(openingNet),entries,closingBalance:accounting.formatBigCents(running),truncated:lines.rowCount===1000});
+    const closingNet=accounting.toBigCents(closing.rows[0].debit)-accounting.toBigCents(closing.rows[0].credit);
+    const totalEntries=count.rows[0].total;
+    res.json({account:account.rows[0],from,to,openingBalance:accounting.formatBigCents(openingNet),entries,closingBalance:accounting.formatBigCents(closingNet),totalEntries,truncated:totalEntries>lines.rowCount});
   } catch(e){next(e)}
 });
 
