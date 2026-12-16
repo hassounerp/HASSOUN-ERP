@@ -15,8 +15,8 @@ test('Electron IPC handlers enforce the trusted renderer boundary', () => {
   for (const channel of ['hs-api-config-get', 'hs-api-config-set', 'hs-api-login', 'hs-api-request', 'hs-api-logout']) {
     assert.ok(source.includes("ipcMain.handle('" + channel + "'"), channel);
   }
-  assert.match(source, /safeStorage\\.encryptString\\(token\\)/);
-  assert.match(source, /safeStorage\\.decryptString\\(fs\\.readFileSync\\(apiTokenFile\\(\\)\\)\\)/);
+  assert.ok(source.includes('safeStorage.encryptString(token)'));
+  assert.ok(source.includes('safeStorage.decryptString(fs.readFileSync(apiTokenFile()))'));
 });
 
 
