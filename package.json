@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
-  "version": "11.3.4",
-  "description": "HASSOUN ERP 11.3.3 - accounting source posting for purchases, subcontractor payments and treasury transfers",
+  "version": "11.3.5",
+  "description": "HASSOUN ERP 11.3.5 - approved client and subcontractor progress certificate accounting",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
