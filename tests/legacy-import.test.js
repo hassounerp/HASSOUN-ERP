@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { legacyUuid } = require('../server/legacy-import');
+const { legacyUuid, buildLegacyBatches } = require('../server/legacy-import');
 
 test('legacy IDs are deterministic UUIDs for the same collection and source key', () => {
   const a = legacyUuid('clients', 'snapshot-2026-12:clients:0');
@@ -15,4 +15,22 @@ test('legacy IDs are isolated by collection and source key', () => {
 test('legacy ID generator rejects missing identity fields', () => {
   assert.throws(() => legacyUuid('', '1'), TypeError);
   assert.throws(() => legacyUuid('clients', ''), TypeError);
+});
+
+test('legacy backup preparation batches only known record collections', () => {
+  const prepared = buildLegacyBatches({
+    clients: [{ name: 'A' }, { name: 'B' }],
+    projects: [{ name: 'P' }],
+    reports: [{ title: 'computed page' }],
+    settings: { company: 'Hassoun' }
+  }, 'snapshot-1', 2);
+  assert.equal(prepared.total, 3);
+  assert.equal(prepared.batches.length, 2);
+  assert.equal(prepared.batches[0][0].legacyId, 'snapshot-1:clients:0');
+  assert.equal(prepared.batches[0][1].legacyId, 'snapshot-1:clients:1');
+  assert.equal(prepared.skippedCollections[0].collection, 'reports');
+});
+test('legacy backup preparation rejects malformed rows and unsafe snapshot IDs', () => {
+  assert.throws(() => buildLegacyBatches({ clients: [null] }, 'snapshot-1'), TypeError);
+  assert.throws(() => buildLegacyBatches({ clients: [] }, '../bad'), TypeError);
 });
