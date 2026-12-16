@@ -109,6 +109,21 @@ function validateJournal(input) {
   return { ok: true, journal: { date, description, reference: typeof input.reference === 'string' ? input.reference.trim().slice(0, 100) : '', lines, totalCents: debit } };
 }
 
+const JOURNAL_SOURCE_MODULES = new Set([
+  'clientPayments','expenses','purchases','supplierPayments','subPayments','transfers','cheques'
+]);
+function validateJournalSource(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'invalid_journal_source' };
+  const hasModule = Object.prototype.hasOwnProperty.call(input, 'sourceModule');
+  const hasId = Object.prototype.hasOwnProperty.call(input, 'sourceRecordId');
+  if (!hasModule && !hasId) return { ok: true, source: null };
+  if (!hasModule || !hasId || !JOURNAL_SOURCE_MODULES.has(input.sourceModule) ||
+      typeof input.sourceRecordId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.sourceRecordId)) {
+    return { ok: false, error: 'invalid_journal_source' };
+  }
+  return { ok: true, source: { module: input.sourceModule, recordId: input.sourceRecordId } };
+}
 
 function validateAccountUpdate(input, current) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || !current || typeof current.code !== 'string') return { ok: false, error: 'invalid_account_update' };
@@ -124,4 +139,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, summarizeBalanceSheet };
