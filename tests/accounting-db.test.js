@@ -8,6 +8,10 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
   const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
   await client.connect();
   try {
+    const closer = await client.query(
+      "INSERT INTO hs_users(username,password_salt,password_hash,role) VALUES($1,$2,$3,'admin') RETURNING id",
+      [`db-test-${Date.now()}-${Math.random().toString(16).slice(2)}`, Buffer.from('test-salt'), Buffer.from('test-hash')]
+    );
     await client.query('TRUNCATE hs_journal_lines, hs_journals, hs_accounting_periods RESTART IDENTITY CASCADE');
     const period = await client.query(
       "INSERT INTO hs_accounting_periods(name,start_date,end_date) VALUES('Integration FY','2026-01-01','2026-12-31') RETURNING id"
