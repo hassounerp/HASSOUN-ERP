@@ -1,0 +1,53 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { toCents, validDate, validateAccount, validatePeriod, validateJournal } = require('../server/accounting');
+
+test('money is parsed exactly into integer minor units', () => {
+  assert.equal(toCents('125.50'), 12550);
+  assert.equal(toCents(0.1), 10);
+  assert.equal(toCents('0'), 0);
+  assert.equal(toCents('1.234'), null);
+  assert.equal(toCents('-1.00'), null);
+  assert.equal(toCents('1e3'), null);
+  assert.equal(toCents('90071992547410.00'), null);
+});
+
+test('dates reject impossible calendar values', () => {
+  assert.equal(validDate('2026-12-16'), true);
+  assert.equal(validDate('2026-02-29'), false);
+  assert.equal(validDate('2026-13-01'), false);
+  assert.equal(validDate('16-12-2026'), false);
+});
+
+test('chart of accounts validation is strict', () => {
+  assert.equal(validateAccount({ code: '1000', name: 'Cash', type: 'asset' }).ok, true);
+  assert.equal(validateAccount({ code: '1000', name: 'Cash', type: 'asset', parentCode: '1000' }).error, 'invalid_parent_account');
+  assert.equal(validateAccount({ code: '1000', name: 'Cash', type: 'unknown' }).ok, false);
+  assert.equal(validateAccount({ code: '1', name: 'Cash', type: 'asset' }).ok, false);
+});
+
+test('financial periods require valid non-reversed dates', () => {
+  assert.equal(validatePeriod({ name: 'FY 2026', startDate: '2026-01-01', endDate: '2026-12-31' }).ok, true);
+  assert.equal(validatePeriod({ name: 'FY 2026', startDate: '2026-12-31', endDate: '2026-01-01' }).ok, false);
+});
+
+test('journal entries require at least two lines and exact debit-credit equality', () => {
+  const balanced = { date: '2026-12-16', description: 'Client receipt', lines: [
+    { accountCode: '1000', debit: '100.25', credit: '0' },
+    { accountCode: '1100', debit: '0', credit: '100.25' }
+  ] };
+  const result = validateJournal(balanced);
+  assert.equal(result.ok, true);
+  assert.equal(result.journal.totalCents, 10025);
+  assert.equal(validateJournal({ ...balanced, lines: [{ accountCode: '1000', debit: '10', credit: '0' }] }).ok, false);
+  assert.equal(validateJournal({ ...balanced, lines: [
+    { accountCode: '1000', debit: '10.01', credit: '0' },
+    { accountCode: '1100', debit: '0', credit: '10.00' }
+  ] }).error, 'journal_not_balanced');
+  assert.equal(validateJournal({ ...balanced, lines: [
+    { accountCode: '1000', debit: '10', credit: '10' },
+    { accountCode: '1100', debit: '0', credit: '0' }
+  ] }).error, 'invalid_journal_amount');
+  assert.equal(validateJournal({ ...balanced, date: '2026-02-30' }).ok, false);
+});
