@@ -195,7 +195,7 @@ app.post('/api/v1/migration/preview', checkOrigin, writeLimiter, currentSession,
       if (!item || !allowedCollection(item.collection)) return fail(res, 400, 'invalid_collection');
       if (typeof item.legacyId !== 'string' || item.legacyId.length < 1 || item.legacyId.length > 200) return fail(res, 400, 'invalid_legacy_id');
       if (!item.data || typeof item.data !== 'object' || Array.isArray(item.data)) return fail(res, 400, 'invalid_record');
-      if (Buffer.byteLength(JSON.stringify(item), 'utf8') > 64 * 1024) return fail(res, 413, 'record_too_large');
+      if (Buffer.byteLength(JSON.stringify(item.data), 'utf8') > 64 * 1024) return fail(res, 413, 'record_too_large');
       const key = item.collection + '\\0' + item.legacyId;
       if (seen.has(key)) duplicateKeysInBatch++;
       seen.add(key);
