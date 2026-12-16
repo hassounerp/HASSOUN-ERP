@@ -509,10 +509,17 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
   if (!canAccount(req, 'w')) return fail(res, 403, 'forbidden');
   const checked=accounting.validateJournal(req.body);
   if(!checked.ok)return fail(res,400,checked.error);
+  const sourceCheck=accounting.validateJournalSource(req.body);
+  if(!sourceCheck.ok)return fail(res,400,sourceCheck.error);
   let client;
   try{
     client=await pool.connect();await client.query('BEGIN');
     const j=checked.journal;
+    const source=sourceCheck.source;
+    if(source){
+      const exists=await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR SHARE',[source.module,source.recordId]);
+      if(!exists.rowCount){await client.query('ROLLBACK');return fail(res,404,'journal_source_not_found')}
+    }
     const period=await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE',[j.date]);
     if(!period.rowCount){await client.query('ROLLBACK');return fail(res,409,'accounting_period_missing')}
     if(period.rows[0].is_closed){await client.query('ROLLBACK');return fail(res,409,'accounting_period_closed')}
@@ -520,8 +527,8 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
     const accounts=await client.query('SELECT code FROM hs_accounts WHERE code=ANY($1::text[]) AND is_active=true',[codes]);
     if(accounts.rowCount!==codes.length){await client.query('ROLLBACK');return fail(res,400,'inactive_or_unknown_account')}
     const head=await client.query(
-      'INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at',
-      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id]
+      'INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by,source_module,source_record_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at,source_module,source_record_id',
+      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id,source?.module||null,source?.recordId||null]
     );
     for(let i=0;i<j.lines.length;i++){
       const line=j.lines[i];
@@ -532,7 +539,11 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
     await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',[req.user.id,'journal_post',{journalId:head.rows[0].id,journalNo:head.rows[0].journal_no,total:centsText(j.totalCents)}]);
     await client.query('COMMIT');
     res.status(201).json({journal:{...head.rows[0],lines:j.lines.length},posted:true});
-  }catch(e){if(client)try{await client.query('ROLLBACK')}catch(_){} next(e)}
+  }catch(e){
+    if(client)try{await client.query('ROLLBACK')}catch(_){}
+    if(e.code==='23505' && e.constraint==='hs_journals_source_identity_uidx')return fail(res,409,'journal_source_already_posted');
+    next(e);
+  }
   finally{if(client)client.release()}
 });
 
