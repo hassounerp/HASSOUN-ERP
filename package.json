@@ -17,6 +17,7 @@
     "server": "node server/server.js",
     "server:migrate": "node server/migrate.js",
     "server:bootstrap": "node server/bootstrap-admin.js",
+    "migration:prepare": "node scripts/prepare-legacy-import.js",
     "test:server": "node --test tests/server-policy.test.js tests/legacy-import.test.js"
   },
   "devDependencies": {
