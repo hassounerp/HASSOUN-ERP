@@ -23,6 +23,20 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
     await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [journal.rows[0].id]);
     await client.query('COMMIT');
 
+    await client.query('BEGIN');
+    const reversal = await client.query(
+      "INSERT INTO hs_journals(period_id,journal_date,description,reversal_of,total) VALUES($1,'2026-03-04','Reversal test',$2,'100.00') RETURNING id",
+      [period.rows[0].id,journal.rows[0].id]
+    );
+    await client.query("INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit) VALUES($1,1,'1000',0,100)", [reversal.rows[0].id]);
+    await client.query("INSERT INTO hs_journal_lines(journal_id,line_no,account_code,debit,credit) VALUES($1,2,'4000',100,0)", [reversal.rows[0].id]);
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [reversal.rows[0].id]);
+    await client.query('COMMIT');
+    await assert.rejects(
+      client.query("INSERT INTO hs_journals(period_id,journal_date,description,reversal_of,total) VALUES($1,'2026-03-05','Duplicate reversal',$2,'100.00')", [period.rows[0].id,journal.rows[0].id]),
+      error => error.code === '23505'
+    );
+
     await assert.rejects(
       client.query("UPDATE hs_journals SET description='changed' WHERE id=$1", [journal.rows[0].id]),
       error => error.code === '55000'
@@ -65,7 +79,7 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
     await client.query('ROLLBACK');
 
     const count = await client.query("SELECT count(*)::int AS count FROM hs_journals WHERE status='posted'");
-    assert.equal(count.rows[0].count, 1);
+    assert.equal(count.rows[0].count, 2);
   } finally {
     await client.end();
   }
