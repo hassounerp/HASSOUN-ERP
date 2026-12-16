@@ -288,16 +288,43 @@ let SERVER_USER=null;let AUTH_MODE=localStorage.getItem('hs_auth_mode')||'local'
 const CENTRAL_COLLECTIONS=['clients','projects','projectItems','clientPayments','clientCertificates','subcontractCertificates','suppliers','items','purchases','issues','craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments','cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations','boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance'];
 function centralRequest(path,method,body,options){return window.hsFS.apiRequest({path,method,body,ifMatch:options&&options.ifMatch}).then(result=>{if(!result||!result.ok){const error=new Error(result&&result.error||'api_request_failed');error.status=result&&result.status||0;throw error}return result.data})}
 async function initializeCentralSync(){if(!window.HassounCentralSync)throw new Error('central_sync_module_missing');const client=window.HassounCentralSync.createCentralSync({collections:CENTRAL_COLLECTIONS,request:centralRequest});const snapshot=await client.pullAll();centralSyncClient=client;centralSnapshot=snapshot;return snapshot}
+let centralRefreshTimer=null,centralRefreshBusy=false,centralRefreshErrorShown=false;
+async function refreshCentralData(){
+ if(AUTH_MODE!=='server'||!centralSyncClient||centralRefreshBusy||document.hidden||!navigator.onLine)return;
+ centralRefreshBusy=true;
+ try{
+  const before=JSON.stringify(centralSnapshot||{});
+  const next=await centralSyncClient.pullAll();
+  centralSnapshot=next;
+  centralRefreshErrorShown=false;
+  if(JSON.stringify(next)!==before&&!document.getElementById('overlay')?.classList.contains('show')&&SES)render();
+ }catch(error){
+  if(error&&error.status===401){stopCentralRefresh();await logout('انتهت جلسة الخادم؛ سجل الدخول مرة أخرى')}
+  else if(!centralRefreshErrorShown){centralRefreshErrorShown=true;console.warn('Central refresh failed; will retry automatically',error)}
+ }finally{centralRefreshBusy=false}
+}
+function startCentralRefresh(){
+ stopCentralRefresh();
+ if(AUTH_MODE!=='server'||!centralSyncClient)return;
+ centralRefreshTimer=setInterval(refreshCentralData,30000);
+}
+function stopCentralRefresh(){
+ if(centralRefreshTimer!==null)clearInterval(centralRefreshTimer);
+ centralRefreshTimer=null;centralRefreshBusy=false;centralRefreshErrorShown=false;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCentralData()});
+window.addEventListener('focus',()=>refreshCentralData());
+window.addEventListener('online',()=>refreshCentralData());
 const me=()=>SERVER_USER||users.find(x=>x.u===SES);
 function can(id,act){const u=me();if(!u)return false;if(SERVER_USER){if(id==='users')return (u.role==='admin'||u.can_manage_users===true)&&act==='r';if(id==='audit')return false;if(u.role==='admin')return true;if(ADMIN_ONLY.includes(id))return false;const p=u.permissions&&u.permissions[id];if(p&&typeof p==='object'){if(act==='r')return !!p.r;if(act==='w')return !!p.w&&!!p.r;if(act==='d')return !!p.d&&!!p.w&&!!p.r;return false}if(act==='r')return true;return (WR[u.role]||[]).includes(id)}if(id==='users'&&u.role!=='admin')return !!u.canCreateUsers&&(act==='r'||act==='w');if(u.role==='admin')return true;if(ADMIN_ONLY.includes(id))return false;if(act==='r')return true;return (WR[u.role]||[]).includes(id)}
 function audit(a){if(typeof AUTH_MODE!=='undefined'&&AUTH_MODE==='server')return;const l=jget('hs_audit',[]);l.push({t:new Date().toISOString(),u:SES||'-',a});localStorage.setItem('hs_audit',JSON.stringify(l.slice(-1500)));persistLocalState()}
 let idle;function bump(){clearTimeout(idle);if(SES)idle=setTimeout(()=>logout('انتهت الجلسة لعدم النشاط'),15*60000)}
 ['click','keydown'].forEach(e=>document.addEventListener(e,bump));
-async function logout(msg){if(AUTH_MODE==='server'){try{await window.hsFS.apiLogout()}catch(e){}SERVER_USER=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username')}else if(SES)audit('خروج');SES=null;AUTH_MODE='local';sessionStorage.removeItem('hs_ses');showLogin(msg)}
+async function logout(msg){stopCentralRefresh();if(AUTH_MODE==='server'){try{await window.hsFS.apiLogout()}catch(e){}SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username')}else if(SES)audit('خروج');SES=null;AUTH_MODE='local';sessionStorage.removeItem('hs_ses');showLogin(msg)}
 async function showLogin(msg){let o=document.getElementById('loginBox');if(!o){o=document.createElement('div');o.id='loginBox';o.style.cssText='position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#101d33,#0d1729);display:grid;place-items:center;direction:rtl';document.body.appendChild(o)}
 const lm=t=>document.getElementById('lm').textContent=t;
 const enter=async username=>{SERVER_USER=null;AUTH_MODE='local';localStorage.setItem('hs_auth_mode','local');localStorage.removeItem('hs_server_username');SES=username;sessionStorage.setItem('hs_ses',SES);audit('دخول محلي');o.remove();bump();navBuild();go('dashboard')};
-const enterServer=async user=>{if(!user||typeof user.username!=='string'||!ROLES[user.role])return lm('بيانات المستخدم المركزي غير صالحة');await initializeCentralSync();SERVER_USER=user;AUTH_MODE='server';SES=user.username;localStorage.setItem('hs_auth_mode','server');localStorage.setItem('hs_server_username',user.username);sessionStorage.removeItem('hs_ses');o.remove();bump();navBuild();go('dashboard')};
+const enterServer=async user=>{if(!user||typeof user.username!=='string'||!ROLES[user.role])return lm('بيانات المستخدم المركزي غير صالحة');await initializeCentralSync();SERVER_USER=user;AUTH_MODE='server';SES=user.username;localStorage.setItem('hs_auth_mode','server');localStorage.setItem('hs_server_username',user.username);sessionStorage.removeItem('hs_ses');o.remove();bump();navBuild();go('dashboard');startCentralRefresh()};
 const loginCentral=async()=>{const url=(document.getElementById('serverLoginUrl')||{}).value||'',username=(document.getElementById('serverLoginUser')||{}).value||'',password=(document.getElementById('serverLoginPass')||{}).value||'',btn=document.getElementById('serverLoginBtn');if(!username.trim()||!password)return lm('أدخل اسم المستخدم وكلمة المرور المركزيين');if(btn)btn.disabled=true;try{if(url.trim()){const saved=await window.hsFS.apiConfigSet(url.trim());if(!saved||!saved.ok)throw new Error('invalid_api_url')}const result=await window.hsFS.apiLogin({username,password});if(!result||!result.ok)throw new Error(result&&result.error==='invalid_credentials'?'invalid_credentials':'central_connection_failed');await enterServer(result.user)}catch(e){try{await window.hsFS.apiLogout()}catch(_){}centralSyncClient=null;centralSnapshot=null;if(btn)btn.disabled=false;lm(e.message==='invalid_credentials'?'بيانات الحساب المركزي غير صحيحة':e.message==='invalid_api_url'?'عنوان الخادم غير صالح. استخدم HTTPS.':e.message==='forbidden'?'حسابك لا يملك صلاحية قراءة بيانات الشركة.':'تعذر تحميل بيانات الشركة من الخادم. راجع الاتصال والصلاحيات ثم حاول مرة أخرى.')}};
 const hasActiveLocalAdmin=users.some(x=>x&&typeof x.u==='string'&&x.u.trim().length>=3&&typeof x.s==='string'&&/^[0-9a-f]{32}$/i.test(x.s)&&typeof x.h==='string'&&/^[0-9a-f]{64}$/i.test(x.h)&&x.role==='admin'&&x.on===true);
 // If there is no valid active local administrator, offer secure first-admin setup.
