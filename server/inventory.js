@@ -22,7 +22,8 @@ function validateInventoryRecord(collection, record) {
     if (!text(record.name, 160, true) || !text(record.unit || '', 40) ||
         !text(record.group || '', 80) || !text(record.warehouse || '', 120)) return { ok: false, error: 'invalid_inventory_item' };
     if (quantity(record.openingQty, true) === null || quantity(record.min, true) === null ||
-        (record.price !== '' && record.price !== undefined && quantity(record.price, true) === null)) return { ok: false, error: 'invalid_inventory_item_amount' };
+        (record.price !== '' && record.price !== undefined && quantity(record.price, true) === null) ||
+        (record.openingCost !== '' && record.openingCost !== undefined && quantity(record.openingCost, true) === null)) return { ok: false, error: 'invalid_inventory_item_amount' };
   } else if (collection === 'purchases') {
     if (!validDate(record.date) || !text(record.item, 160, true) || !text(record.supplier, 160, true) ||
         !text(record.warehouse, 120, true)) return { ok: false, error: 'invalid_purchase_identity' };
