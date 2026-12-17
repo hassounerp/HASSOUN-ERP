@@ -57,7 +57,7 @@ function computeProjectMaterialCosts({ items = [], purchases = [], issues = [] }
     const isReturn = event.type === 'مرتجع' || event.type === 'تسوية إضافة';
     const hasProject = String(event.project || '').trim();
     const isProjectIssue = event.type === 'صرف لمشروع' && hasProject;
-    const average = s.knownQty > 0 ? s.knownValue / s.knownQty : null;
+    const average = s.unknownQty <= 1e-9 && s.knownQty > 0 ? s.knownValue / s.knownQty : null;
     if (isReturn) {
       s.qty += qty;
       if (average === null) s.unknownQty += qty;
@@ -74,11 +74,11 @@ function computeProjectMaterialCosts({ items = [], purchases = [], issues = [] }
     if (isProjectIssue) {
       const p = projectFor(event.project);
       p.issueCount += 1;
-      p.unpricedQty += unknownConsumed;
-      if (average !== null && knownConsumed > 0) {
-        const value = knownConsumed * average;
+      if (average === null) p.unpricedQty += qty;
+      else {
+        const value = qty * average;
         p.materialCost += value;
-        p.pricedQty += knownConsumed;
+        p.pricedQty += qty;
       }
     }
     s.unknownQty -= unknownConsumed;
