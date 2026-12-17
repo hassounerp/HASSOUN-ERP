@@ -5,13 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 
-test('fresh local install bootstraps the requested first administrator once', () => {
-  assert.match(html, /users\.length===0/);
-  assert.match(html, /mkUser\('hassan','521363','admin'\)/);
-  assert.match(html, /first\.mustChangePassword=true/);
-  assert.match(html, /if\(u\.mustChangePassword\)/);
-  assert.match(html, /كلمة المرور المؤقتة/);
-  assert.match(html, /np\.length<12/);
+test('fresh local install requires explicit strong administrator setup', () => {
+  assert.match(html, /if\(!hasActiveLocalAdmin\)/);
+  assert.match(html, /mkUser\(name,password,'admin'\)/);
+  assert.match(html, /password\.length<16/);
+  assert.doesNotMatch(html, /mkUser\('hassan','521363','admin'\)/);
+  assert.doesNotMatch(html, /mustChangePassword=true/);
 });
 
 test('existing local users cannot create a replacement administrator during login', () => {
