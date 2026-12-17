@@ -1,8 +1,12 @@
 'use strict';
 
-// Preview builds are deliberately frontend-only by default. This prevents a
-// Netlify deploy preview from accidentally reading or writing the production DB.
-if (process.env.HS_DISABLE_API === 'true') {
+// Netlify configuration-file variables are build-only, so the build writes
+// the deploy context into this private function bundle file. Only production
+// builds may initialize the Express API and its database pool.
+let deployContext = 'unknown';
+try { deployContext = require('./deploy-context.json').context; } catch (_) {}
+
+if (deployContext !== 'production') {
   exports.handler = async () => ({
     statusCode: 503,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
