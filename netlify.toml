@@ -18,7 +18,7 @@
   command = "printf '{\"context\":\"%s\"}' \"$CONTEXT\" > netlify/functions/deploy-context.json && npm install --omit=dev"
 
 [context.branch-deploy]
-  command = "npm install --omit=dev"
+  command = "printf '{\"context\":\"%s\"}' \"$CONTEXT\" > netlify/functions/deploy-context.json && npm install --omit=dev"
 
 [functions]
   directory = "netlify/functions"
