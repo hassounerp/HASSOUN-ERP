@@ -42,9 +42,11 @@ function fail(res, status, code) { return res.status(status).json({ error: code 
 
 function checkOrigin(req, res, next) {
   const origin = req.get('origin');
-  const expected = appOrigin;
-  if (expected && origin !== expected) return fail(res, 403, 'origin_not_allowed');
   if (production && !origin) return fail(res, 403, 'origin_required');
+  const requestOrigin = req.protocol + '://' + req.get('host');
+  // Accept the packaged Electron origin and the exact same HTTPS origin used
+  // by the hosted PWA. Never use wildcard or suffix-based origin matching.
+  if (origin && origin !== appOrigin && origin !== requestOrigin) return fail(res, 403, 'origin_not_allowed');
   next();
 }
 function cookieOptions() {
