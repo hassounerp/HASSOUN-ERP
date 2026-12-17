@@ -496,6 +496,7 @@ can=function(id,act){
   if(user.role==='admin')return true;
   const a=act||'r';
   if(SERVER_USER&&user===SERVER_USER){
+    if(id==='users')return user.can_manage_users===true&&a==='r';
     if(ADMIN_ONLY.includes(id))return false;
     const p=user.permissions&&user.permissions[id];
     if(p&&typeof p==='object'){if(a==='r')return !!p.r;if(a==='w')return !!p.w&&!!p.r;if(a==='d')return !!p.d&&!!p.w&&!!p.r;return false}
