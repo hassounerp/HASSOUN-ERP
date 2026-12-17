@@ -10,6 +10,7 @@ const { promisify } = require('node:util');
 const { can, allowedCollection, ROLE_READ, ROLE_WRITE } = require('./policy');
 const { validPermissions, isUuid, parseLimit } = require('./validation');
 const userManagement = require('./user-management');
+const inventory = require('./inventory');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -171,6 +172,10 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     const data = body.data;
     if (!isUuid(String(id || ''))) return fail(res, 400, 'invalid_id');
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'invalid_record');
+    if (['items','purchases','issues'].includes(collection)) {
+      const checkedInventory = inventory.validateInventoryRecord(collection, data);
+      if (!checkedInventory.ok) return fail(res, 400, checkedInventory.error);
+    }
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
     if (old.rowCount) {
