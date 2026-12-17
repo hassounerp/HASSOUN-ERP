@@ -258,7 +258,43 @@ function reportsPage(c){
  <tr><td>إجمالي المشروعات</td><td>${rows('projects').length}</td></tr><tr><td>المشروعات الجارية</td><td>${rows('projects').filter(x=>x.status==='جاري').length}</td></tr>
  <tr><td>العملاء</td><td>${rows('clients').length}</td></tr><tr><td>الموردون</td><td>${rows('suppliers').length}</td></tr>
  <tr><td>العمالة - تقدير أجور التشغيل</td><td>${money(labor)}</td></tr><tr><td>صافي الرواتب المسجل</td><td>${money(payroll)}</td></tr></tbody></table></div></div>
+ <div class="panel" style="margin-top:16px"><div class="panelhead"><div><h3>ربحية المشروعات وتكلفة التنفيذ</h3><small class="muted" id="projectProfitabilityStatus">التقرير يعتمد على البنود والمصروفات والعمالة والمستحقات المسجلة باسم المشروع.</small></div><button class="btn secondary small" type="button" onclick="loadProjectProfitability()">تحديث التقرير</button></div><div class="tablewrap"><table><thead><tr><th>المشروع</th><th>قيمة الأعمال</th><th>تكلفة المواد</th><th>العمالة</th><th>المصروفات</th><th>مقاولو الباطن</th><th>إجمالي التكلفة</th><th>الفرق التقديري</th></tr></thead><tbody id="projectProfitabilityBody"><tr><td colspan="8">اضغط تحديث التقرير لتحميل تكلفة المواد المركزية.</td></tr></tbody></table></div></div>
  <div class="hint" style="margin-top:15px">تنبيه محاسبي: صافي المؤشر أعلاه حساب تجميعي أولي ولا يمثل ربحاً محاسبياً نهائياً؛ لا يشمل بعد قيود اليومية، أرصدة افتتاحية، ضرائب، مستخلصات معتمدة، مخزوناً محاسبياً أو تسويات. يجب استكمال واعتماد دورة الحسابات قبل الاعتماد المالي.</div>`;
+}
+async function loadProjectProfitability(){
+ const target=document.getElementById('projectProfitabilityBody');
+ const status=document.getElementById('projectProfitabilityStatus');
+ if(!target||!status)return;
+ if(AUTH_MODE!=='server'||!window.hsFS||typeof window.hsFS.apiRequest!=='function'){
+  status.textContent='يلزم تسجيل الدخول عبر الخادم المركزي لعرض تكلفة المواد المركزية.';
+  return;
+ }
+ status.textContent='جارٍ تحميل تكلفة المواد من الخادم المركزي...';
+ target.innerHTML='<tr><td colspan="8">جارٍ التحميل...</td></tr>';
+ try{
+  const response=await window.hsFS.apiRequest({path:'/api/v1/projects/material-costs',method:'GET'});
+  if(!response||!response.ok)throw Object.assign(new Error(response&&response.error||'report_unavailable'),{status:response&&response.status||0});
+  const materialRows=response.data&&response.data.projects||[];
+  const materialByProject=new Map(materialRows.map(x=>[String(x.project||'').trim(),x]));
+  const projects=rows('projects');
+  const sumFor=(collection,project,calc)=>rows(collection).filter(x=>String(x.project||'').trim()===String(project||'').trim()).reduce((sum,x)=>sum+calc(x),0);
+  const result=projects.map(project=>{
+   const name=String(project.name||'').trim();
+   const revenue=sumFor('projectItems',name,x=>(Number(x.qty)||0)*(Number(x.price)||0));
+   const material=materialByProject.get(name)||{materialCost:0,unpricedQty:0,complete:true};
+   const labor=sumFor('labor',name,x=>(Number(x.days)||0)*(Number(x.rate)||0)+(Number(x.extra)||0));
+   const expenses=sumFor('expenses',name,x=>Number(x.amount)||0);
+   const subcontract=sumFor('subPayments',name,x=>Number(x.amount)||0);
+   const totalCost=(Number(material.materialCost)||0)+labor+expenses+subcontract;
+   return {name,revenue,material:Number(material.materialCost)||0,unpriced:Number(material.unpricedQty)||0,labor,expenses,subcontract,totalCost,profit:revenue-totalCost};
+  });
+  target.innerHTML=result.length?result.map(x=>'<tr><td>'+escH(x.name)+'</td><td>'+money(x.revenue)+'</td><td>'+money(x.material)+(x.unpriced>0?' <span class="tag warn">كمية بلا تكلفة: '+escH(x.unpriced)+'</span>':'')+'</td><td>'+money(x.labor)+'</td><td>'+money(x.expenses)+'</td><td>'+money(x.subcontract)+'</td><td>'+money(x.totalCost)+'</td><td><b>'+money(x.profit)+'</b></td></tr>').join(''):'<tr><td colspan="8">لا توجد مشروعات مسجلة.</td></tr>';
+  status.textContent='تم تحميل '+result.length+' مشروع. الإيراد محسوب من بنود الأعمال، والتكاليف من السجلات المرتبطة باسم المشروع.';
+  if(materialRows.some(x=>x.complete===false))status.textContent+=' يوجد نقص في تكلفة بعض كميات المخزون؛ الربح غير مكتمل.';
+ }catch(error){
+  status.textContent=error.message==='forbidden'?'ليس لديك صلاحية قراءة بيانات المشروعات والمخزون اللازمة للتقرير.':error.status===401?'انتهت الجلسة؛ سجّل الدخول مرة أخرى.':'تعذر تحميل تقرير تكلفة المواد من الخادم؛ لم يتم عرض أرقام تخمينية.';
+  target.innerHTML='<tr><td colspan="8">التقرير غير متاح حاليًا.</td></tr>';
+ }
 }
 function settingsPage(c){let s=db().settings||{};c.innerHTML=`<div class="welcome"><div><h2>إعدادات الشركة</h2><p>بيانات المنشأة التي تظهر في المستندات والتقارير</p></div><button class="btn" onclick="saveSettings()">حفظ الإعدادات</button></div><div class="panel"><div class="settings">${[['company','اسم الشركة'],['tagline','وصف النشاط'],['rep','اسم المفوض'],['phone','رقم الهاتف'],['address','العنوان'],['email','البريد الإلكتروني'],['tax','الرقم الضريبي'],['commercial','السجل التجاري']].map(([k,l])=>`<div class="field"><label>${l}</label><input id="set_${k}" value="${escH(s[k]||'')}"></div>`).join('')}</div></div><div class="panel" style="margin-top:16px"><div class="panelhead"><h3>إعداد اتصال الخادم المركزي</h3></div><div style="padding:18px"><p class="muted">أدخل عنوان HTTPS لخادم HASSOUN ERP. يسمح بـ HTTP على localhost للتطوير فقط.</p><div class="field"><label for="apiServerUrl">عنوان الخادم (مثال: https://erp.example.com)</label><input id="apiServerUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-erp-server.com" style="width:100%"></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><button class="btn secondary" id="apiServerSave" type="button" onclick="configureApiServer()">حفظ عنوان الخادم</button><span id="apiServerStatus" class="muted" role="status" aria-live="polite">جارٍ قراءة الإعداد...</span></div><div class="hint" style="margin-top:12px">حفظ العنوان لا يعني أن البيانات أصبحت متزامنة أو أن تسجيل الدخول المركزي فُعّل. لا تدخل بيانات حقيقية قبل إكمال ربط الدخول والمزامنة والترحيل واختبار الخادم.</div></div></div>`;loadApiServerConfig()}
 async function loadApiServerConfig(){const input=document.getElementById('apiServerUrl'),status=document.getElementById('apiServerStatus');if(!input||!status)return;if(!window.hsFS||typeof hsFS.apiConfigGet!=='function'){status.textContent='إعداد الخادم متاح في نسخة سطح المكتب فقط';return}try{const r=await hsFS.apiConfigGet();if(!r||!r.ok)throw new Error('تعذر قراءة الإعداد');input.value=r.baseUrl||'';status.textContent=r.configured?'تم حفظ عنوان الخادم على هذا الجهاز':'لم يتم إعداد الخادم بعد'}catch(e){status.textContent='تعذر قراءة إعداد الخادم'}}
