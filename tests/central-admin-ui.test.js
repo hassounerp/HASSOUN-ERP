@@ -19,3 +19,17 @@ test('local administrator user management remains local-only', () => {
   assert.match(html, /else usersPage\(document\.getElementById\('content'\)\)/);
   assert.match(html, /async function addUser\(\)/);
 });
+
+test('central permission matrix is stored on the server and drives central UI access', () => {
+  assert.match(html, /function centralPermissionModal\(id\)/);
+  assert.match(html, /centralRequest\('\/api\/v1\/users\/'\+encodeURIComponent\(id\),'PATCH',\{permissions:next\}\)/);
+  assert.match(html, /const p=user\.permissions&&user\.permissions\[id\]/);
+  assert.match(html, /centralPermissionModal\(/);
+});
+
+test('central backup and restore UI use protected server endpoints', () => {
+  assert.match(html, /centralRequest\('\/api\/v1\/admin\/backup','GET'\)/);
+  assert.match(html, /centralRequest\('\/api\/v1\/admin\/restore','POST',backup\)/);
+  assert.match(html, /file\.size>9\*1024\*1024/);
+  assert.match(html, /restore_requires_empty_database/);
+});
