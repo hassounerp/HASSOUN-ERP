@@ -68,7 +68,7 @@ function movementDelta(collection, data) {
   return ['مرتجع', 'تسوية إضافة'].includes(data.type) ? qty : -qty;
 }
 async function lockScopes(client, values) {
-  const scope = value => String(value.item || '').trim() + '\\u0000' + String(value.warehouse || '').trim();
+  const scope = value => String(value.item || value.name || '').trim() + '\\u0000' + String(value.warehouse || 'غير محدد').trim();
   const scopes = Array.from(new Set(values.filter(Boolean).map(scope))).sort();
   for (const key of scopes) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
 }
@@ -86,6 +86,27 @@ async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
   }
   return { ok: true };
 }
+async function lockAndCheckItemChange(client, { data, id, oldData }) {
+  await lockScopes(client, [data, oldData]);
+  const scopes = new Map();
+  if (oldData) scopes.set(String(oldData.name || '').trim() + '\\u0000' + String(oldData.warehouse || 'غير محدد').trim(), oldData);
+  scopes.set(String(data.name || '').trim() + '\\u0000' + String(data.warehouse || 'غير محدد').trim(), data);
+  for (const value of scopes.values()) {
+    const warehouse = value.warehouse || 'غير محدد';
+    const balance = await balanceForScope(client, value.name, warehouse, id);
+    const isNewScope = value.name === data.name && warehouse === (data.warehouse || 'غير محدد');
+    const after = balance + (isNewScope ? Number(data.openingQty || 0) : 0);
+    if (!Number.isFinite(after) || after < 0) return { ok: false, status: 409, error: 'opening_stock_change_would_overdraw' };
+  }
+  return { ok: true };
+}
+async function lockAndCheckItemDelete(client, { data }) {
+  await lockScopes(client, [data]);
+  const balance = await balanceForScope(client, data.name, data.warehouse || 'غير محدد', null);
+  const after = balance - Number(data.openingQty || 0);
+  if (!Number.isFinite(after) || after < 0) return { ok: false, status: 409, error: 'item_delete_would_overdraw' };
+  return { ok: true };
+}
 async function lockAndCheckDelete(client, { collection, data }) {
   if (!['purchases', 'issues'].includes(collection)) return { ok: true };
   await lockScopes(client, [data]);
@@ -95,4 +116,4 @@ async function lockAndCheckDelete(client, { collection, data }) {
   return { ok: true };
 }
 
-module.exports = { validDate, quantity, validateInventoryRecord, lockAndCheckMovement, lockAndCheckDelete };
+module.exports = { validDate, quantity, validateInventoryRecord, lockAndCheckMovement, lockAndCheckDelete, lockAndCheckItemChange, lockAndCheckItemDelete };
