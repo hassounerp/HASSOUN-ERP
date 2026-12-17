@@ -31,3 +31,40 @@ test('inventory quantities reject non-finite, negative and oversized values', ()
   assert.equal(quantity(1e10), null);
   assert.equal(quantity(0, true), 0);
 });
+
+test('stock issues lock their item and warehouse and reject insufficient stock', async () => {
+  const calls = [];
+  const client = { query: async (sql, args) => {
+    calls.push({ sql, args });
+    if (sql.includes('SELECT COALESCE(SUM(')) return { rows: [{ available: '4' }] };
+    return { rows: [] };
+  } };
+  const { lockAndCheckMovement } = require('../server/inventory');
+  const result = await lockAndCheckMovement(client, {
+    collection: 'issues',
+    data: { item: 'Cement', warehouse: 'Main', type: 'صرف لمشروع', qty: 5 },
+    id: null,
+    oldData: null
+  });
+  assert.deepEqual(result, { ok: false, status: 409, error: 'insufficient_stock', available: 4 });
+  assert.equal(calls.filter(x => x.sql.includes('pg_advisory_xact_lock')).length, 1);
+  assert.deepEqual(calls[0].args, ['Cement\\u0000Main']);
+});
+
+test('stock issue updates exclude their previous movement from available balance', async () => {
+  let balanceArgs;
+  const client = { query: async (sql, args) => {
+    if (sql.includes('SELECT COALESCE(SUM(')) { balanceArgs = args; return { rows: [{ available: '8' }] }; }
+    return { rows: [] };
+  } };
+  const { lockAndCheckMovement } = require('../server/inventory');
+  const id = '11111111-1111-4111-8111-111111111111';
+  const result = await lockAndCheckMovement(client, {
+    collection: 'issues',
+    data: { item: 'Cement', warehouse: 'Main', type: 'صرف لمشروع', qty: 6 },
+    id,
+    oldData: { item: 'Sand', warehouse: 'Yard', type: 'صرف لمشروع', qty: 2 }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(balanceArgs[2], id);
+});
