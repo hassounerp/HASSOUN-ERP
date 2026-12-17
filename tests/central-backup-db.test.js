@@ -81,7 +81,7 @@ test('central restore preserves current admin and restores posted journals into 
     assert.equal(record.rows[0].payload.name, 'Restored client');
     assert.equal(record.rows[0].created_by, adminId);
     assert.equal(record.rows[0].updated_by, adminId);
-    assert.ok(BigInt(record.rows[0].change_seq) > 0n);
+    assert.equal(BigInt(record.rows[0].change_seq), 42n);
     const audit = await client.query("SELECT user_id FROM hs_audit WHERE action='old_action'");
     assert.equal(audit.rows[0].user_id, adminId);
     await assert.rejects(restoreCentralBackup(client, backup, adminId), /restore_requires_empty_database/);
