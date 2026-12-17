@@ -11,8 +11,7 @@ test('Netlify publishes the app and routes API requests to the serverless functi
   assert.match(config, /publish = "app"/);
   assert.ok(config.includes('[context.production]'));
   assert.ok(config.includes('[context.deploy-preview]'));
-  assert.ok(config.includes('[context.deploy-preview.environment]'));
-  assert.ok(config.includes('HS_DISABLE_API = "true"'));
+  assert.ok(config.includes('deploy-context.json'));
   assert.ok(config.includes('command = "npm install --omit=dev"'));
   assert.ok(config.includes('PG_POOL_MAX = "3"'));
   assert.ok(config.indexOf('[context.production]') < config.indexOf('[context.deploy-preview]'));
@@ -35,6 +34,7 @@ test('Netlify function wraps the same central Express application', () => {
   assert.match(source, /require\('serverless-http'\)/);
   assert.match(source, /require\('\.\.\/\.\.\/server\/server'\)/);
   assert.match(source, /exports\.handler = serverless\(app\)/);
-  assert.match(source, /HS_DISABLE_API === 'true'/);
+  assert.match(source, /deploy-context\.json/);
+  assert.match(source, /deployContext !== 'production'/);
   assert.match(source, /preview_api_disabled/);
 });
