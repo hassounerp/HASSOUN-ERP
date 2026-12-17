@@ -95,3 +95,17 @@ test('manual journal endpoint cannot bypass dedicated business-source posting va
   assert.doesNotMatch(route, /source\?\.module|source\?\.recordId/);
   assert.doesNotMatch(route, /sourceCollection/);
 });
+
+test('user management API validates delegated permission scope on create and update', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  const createStart = source.indexOf("app.post('/api/v1/users'");
+  const updateStart = source.indexOf("app.patch('/api/v1/users/:id'");
+  const passwordStart = source.indexOf("app.post('/api/v1/users/:id/password'");
+  assert.ok(createStart >= 0 && updateStart > createStart && passwordStart > updateStart);
+  const createRoute = source.slice(createStart, updateStart);
+  const updateRoute = source.slice(updateStart, passwordStart);
+  assert.match(createRoute, /permissionsWithinAuthority\(req\.user, permissions, can, ROLE_READ, ROLE_WRITE\)/);
+  assert.match(updateRoute, /permissionsWithinAuthority\(req\.user, permissions, can, ROLE_READ, ROLE_WRITE\)/);
+});
