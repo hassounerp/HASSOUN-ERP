@@ -53,3 +53,24 @@ test('per-user overrides are honored and write/delete require read', () => {
   assert.equal(can(user, 'clients', 'd'), true);
   assert.equal(can(user, 'clientPayments', 'w'), false, 'partial custom rules must not inherit role write access');
 });
+
+
+test('role defaults hide unrelated departments at the API policy layer', () => {
+  const storekeeper = { role: 'storekeeper' };
+  const hr = { role: 'hr' };
+  const accountant = { role: 'accountant' };
+  assert.equal(can(storekeeper, 'items', 'r'), true);
+  assert.equal(can(storekeeper, 'employees', 'r'), false);
+  assert.equal(can(storekeeper, 'accounts', 'r'), false);
+  assert.equal(can(hr, 'craftsmen', 'r'), true);
+  assert.equal(can(hr, 'items', 'r'), false);
+  assert.equal(can(accountant, 'accounts', 'r'), true);
+  assert.equal(can(accountant, 'attendance', 'r'), false);
+});
+
+test('custom permissions can explicitly grant a module but omitted modules stay denied', () => {
+  const user = { role: 'storekeeper', permissions: { projects: { r: true, w: false, d: false } } };
+  assert.equal(can(user, 'projects', 'r'), true);
+  assert.equal(can(user, 'projects', 'w'), false);
+  assert.equal(can(user, 'employees', 'r'), false);
+});
