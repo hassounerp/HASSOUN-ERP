@@ -294,6 +294,12 @@ async function refreshCentralData(){
  if(AUTH_MODE!=='server'||!centralSyncClient||centralRefreshBusy||document.hidden||!navigator.onLine)return;
  centralRefreshBusy=true;
  try{
+  const identity=await centralRequest('/api/v1/auth/me','GET');
+  const nextUser=identity&&identity.user;
+  if(!nextUser)throw Object.assign(new Error('session_invalid'),{status:401});
+  const accessChanged=JSON.stringify([SERVER_USER?.role,SERVER_USER?.permissions,SERVER_USER?.can_manage_users,SERVER_USER?.is_active])!==JSON.stringify([nextUser.role,nextUser.permissions,nextUser.can_manage_users,nextUser.is_active]);
+  SERVER_USER=nextUser;
+  if(accessChanged){await initializeCentralSync();navBuild();render();centralRefreshErrorShown=false;return}
   const before=JSON.stringify(centralSnapshot||{});
   const next=await centralSyncClient.pullAll();
   centralSnapshot=next;
