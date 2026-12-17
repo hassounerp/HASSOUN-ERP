@@ -1024,13 +1024,9 @@ async function centralResetPassword(id){
 }
 const _v113Render=render;
 render=function(){
- _v113Render();
- if(active==='users'){
-  if(AUTH_MODE==='server')centralUsersPage(document.getElementById('content'));
- }
- if(active==='audit'){
-  if(AUTH_MODE==='server')centralAuditPage(document.getElementById('content'));
- }
+  if(active==='users'){if(AUTH_MODE==='server')centralUsersPage(document.getElementById('content'));return}
+  if(active==='audit'){if(AUTH_MODE==='server')centralAuditPage(document.getElementById('content'));return}
+  _v113Render();
 };
 
 navBuild();render();
