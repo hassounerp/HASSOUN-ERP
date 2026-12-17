@@ -20,7 +20,7 @@
     "migration:prepare": "node scripts/prepare-legacy-import.js",
     "migration:verify": "node scripts/verify-legacy-import.js",
     "test:server": "node --test tests/server-origin.test.js tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js tests/accounting.test.js",
-    "test:db": "node tests/central-backup-db.test.js && node tests/accounting-db.test.js && node tests/central-sync-db.test.js"
+    "test:db": "node --test tests/central-backup-db.test.js && node --test tests/accounting-db.test.js && node --test tests/central-sync-db.test.js"
   },
   "devDependencies": {
     "electron": "45.7.0",
