@@ -6,7 +6,7 @@
 - مشروع Neon PostgreSQL موجود.
 
 ## إعداد المشروع
-- فرع النشر: `deploy/netlify-free` إلى أن يتم دمج طلب التعديل.
+- فرع التطوير الحالي: `feat/central-erp-production-readiness`؛ لا يتم النشر إلى الموقع الحي قبل اجتياز الاختبارات ومراجعة الدمج.
 - ملف `netlify.toml` يحدد مجلد النشر `app/` ودالة Express في `netlify/functions/api.js`.
 - أمر البناء يثبت اعتماديات الإنتاج ويطبق ترحيلات PostgreSQL. لا تبدأ أول Deploy قبل ضبط `DATABASE_URL`.
 

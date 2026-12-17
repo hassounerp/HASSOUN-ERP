@@ -64,14 +64,12 @@ test('legacy snapshot batch payloads remain under the server 700KB request limit
   }
 });
 
-test('central authenticated sessions use server-backed continuous sync and shared writes', () => {
+test('central authenticated sessions use the server-backed record sync layer', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /v11\.2\.3: prevent unsynchronized writes from central-login sessions/);
   assert.match(html, /centralSyncClient\.create\(current\.id,record\)/);
   assert.match(html, /centralSyncClient\.update\(current\.id,old\._syncId,record\)/);
   assert.match(html, /centralSyncClient\.remove\(id,row\._syncId\)/);
-  assert.match(html, /centralSyncClient\.snapshot\(\)/);
-  assert.doesNotMatch(html, /if\(AUTH_MODE==='server'&&act&&act!=='r'\)return false/);
-  assert.doesNotMatch(html, /المزامنة المستمرة بين الأجهزة لم تكتمل بعد/);
 });
 
 

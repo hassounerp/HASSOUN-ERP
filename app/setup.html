@@ -16,34 +16,29 @@ button{width:100%;margin-top:22px;padding:14px;border:0;border-radius:10px;backg
 button:disabled{opacity:.55;cursor:wait}.message{padding:12px;border-radius:10px;background:#0b1928;margin-top:16px;white-space:pre-wrap;line-height:1.7}.hidden{display:none}
 </style>
 </head>
-<body>
-<main>
+<body><main>
 <h1>تهيئة HASSOUN ERP</h1>
-<p>إنشاء حساب المدير الأول للنظام. هذه الصفحة تعمل مرة واحدة فقط عندما تكون قاعدة البيانات بلا مستخدمين.</p>
+<p>إنشاء حساب المدير الأول. تعمل هذه الصفحة مرة واحدة فقط عندما تكون قاعدة البيانات بلا مستخدمين.</p>
 <div id="status" class="message">جارٍ فحص حالة النظام...</div>
 <form id="setup" class="hidden">
-<label for="token">رمز التهيئة السري</label>
-<input id="token" type="password" autocomplete="off" required minlength="32" placeholder="أدخل الرمز الذي أعددته في Netlify">
-<label for="username">اسم مستخدم المدير</label>
-<input id="username" autocomplete="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9_.-]+" placeholder="owner">
-<label for="password">كلمة مرور قوية (16 حرفاً على الأقل)</label>
-<input id="password" type="password" autocomplete="new-password" required minlength="16" maxlength="200">
+<label for="token">رمز التهيئة السري</label><input id="token" type="password" autocomplete="off" required minlength="32" placeholder="أدخل الرمز المُعد في Netlify">
+<label for="username">اسم مستخدم المدير</label><input id="username" autocomplete="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9_.-]+" placeholder="owner">
+<label for="password">كلمة مرور قوية (16 حرفاً على الأقل)</label><input id="password" type="password" autocomplete="new-password" required minlength="16" maxlength="200">
 <button id="submit" type="submit">إنشاء حساب المدير</button>
 </form>
-<p class="hint">بعد إنشاء المدير، احذف متغير HS_BOOTSTRAP_TOKEN من إعدادات Netlify. لا تشارك رمز التهيئة أو كلمة المرور مع أي شخص.</p>
+<p class="hint">بعد إنشاء المدير، احذف HS_BOOTSTRAP_TOKEN من متغيرات Netlify. لا تشارك رمز التهيئة أو كلمة المرور.</p>
 </main>
 <script>
 (() => {
  const status=document.getElementById('status'),form=document.getElementById('setup'),button=document.getElementById('submit');
- const show=(message)=>{status.textContent=message};
+ const show=message=>{status.textContent=message};
  async function check(){
   try{
-   const response=await fetch('/api/v1/setup/status',{credentials:'same-origin',cache:'no-store'});
-   const data=await response.json();
-   if(!response.ok)throw new Error('تعذر فحص حالة النظام');
-   if(data.needsInitialAdmin){show('النظام جديد ولا يوجد مدير بعد. أدخل رمز التهيئة وبيانات المدير.');form.classList.remove('hidden');}
+   const response=await fetch('/api/v1/setup/status',{credentials:'same-origin',cache:'no-store'}),data=await response.json();
+   if(!response.ok)throw new Error();
+   if(data.needsInitialAdmin){show('النظام جديد ولا يوجد مدير بعد. أدخل رمز التهيئة وبيانات المدير.');form.classList.remove('hidden')}
    else show('تم إعداد المدير بالفعل. انتقل إلى صفحة تسجيل الدخول.');
-  }catch(_){show('تعذر الاتصال بالخادم. تأكد من نشر واجهة API وإعداد DATABASE_URL.');}
+  }catch(_){show('تعذر الاتصال بالخادم. تأكد من نشر API وإعداد DATABASE_URL.')}
  }
  form.addEventListener('submit',async event=>{
   event.preventDefault();button.disabled=true;show('جارٍ إنشاء حساب المدير...');
@@ -52,11 +47,9 @@ button:disabled{opacity:.55;cursor:wait}.message{padding:12px;border-radius:10px
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error==='setup_unavailable'?'رمز التهيئة غير صحيح أو غير مُعد.':data.error==='initial_admin_already_exists'?'تم إنشاء المدير من قبل.':data.error||'فشل إنشاء المدير.');
    form.reset();show('تم إنشاء حساب المدير بنجاح. سيتم نقلك إلى تسجيل الدخول.');setTimeout(()=>location.assign('/'),900);
-  }catch(error){show(error.message||'حدث خطأ غير متوقع.');}
-  finally{button.disabled=false;}
+  }catch(error){show(error.message||'حدث خطأ غير متوقع.')}
+  finally{button.disabled=false}
  });
  check();
 })();
-</script>
-</body>
-</html>
+</script></body></html>

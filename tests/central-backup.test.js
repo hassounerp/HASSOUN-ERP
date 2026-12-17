@@ -1,39 +1,39 @@
 'use strict';
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const test = require('node:test');
+const { createCentralBackup, verifyCentralBackup, FORMAT, VERSION, MAX_ROWS_PER_TABLE } = require('../server/backup');
 
-const server = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
-
-test('central backup is restricted to authenticated administrators', () => {
-  assert.ok(server.includes("app.get('/api/v1/backup/full', currentSession"));
-  assert.ok(server.includes("if (req.user.role !== 'admin') return fail(res, 403, 'forbidden')"));
+test('central backup exports all business tables without user or session tables and verifies integrity', async () => {
+  const calls = [];
+  const client = { async query(sql) { calls.push(sql); return { rowCount: 0, rows: [] }; } };
+  const backup = await createCentralBackup(client, new Date('2026-12-17T10:00:00.000Z'));
+  assert.equal(backup.format, FORMAT);
+  assert.equal(backup.version, VERSION);
+  assert.equal(backup.createdAt, '2026-12-17T10:00:00.000Z');
+  assert.deepEqual(Object.keys(backup.tables), ['records','accounts','accountingPeriods','journals','journalLines','legacyRecordMap','audit','companySettings']);
+  assert.equal(calls.length, 8);
+  assert(calls.every(sql => !/hs_users|hs_sessions/.test(sql)));
+  assert.equal(verifyCentralBackup(backup), true);
+  const changed = structuredClone(backup);
+  changed.tables.records.push({ unexpected: 'tampered' });
+  assert.equal(verifyCentralBackup(changed), false);
 });
 
-test('central backup uses a consistent read-only database snapshot', () => {
-  assert.ok(server.includes('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'));
-  assert.ok(server.includes("format: 'hassoun-central-business-backup'"));
-  assert.ok(server.includes('formatVersion: 1'));
-  assert.ok(server.includes('databaseSnapshot: true'));
+test('central backup refuses oversized tables', async () => {
+  const client = { async query() { return { rowCount: 100001, rows: [] }; } };
+  await assert.rejects(createCentralBackup(client), error => error.code === 'BACKUP_LIMIT');
 });
 
-test('central backup includes business, accounting, audit, settings and migration data', () => {
-  for (const field of ['records: records.rows', 'accounts: accounts.rows', 'accountingPeriods: periods.rows',
-    'journals: journals.rows', 'journalLines: lines.rows', 'audit: audit.rows',
-    'companySettings: settings.rows[0] || null', 'appliedMigrations: migrations.rows']) {
-    assert.ok(server.includes(field), 'missing backup field: ' + field);
-  }
+test('central backup rejects malformed envelopes', () => {
+  assert.equal(verifyCentralBackup(null), false);
+  assert.equal(verifyCentralBackup({ format: FORMAT, version: VERSION }), false);
 });
 
-test('central backup excludes credentials and enforces a bounded export size', () => {
-  assert.ok(server.includes("['password hashes and salts', 'active login sessions']"));
-  assert.ok(server.includes('Buffer.byteLength(body, \'utf8\') > 4 * 1024 * 1024'));
-  assert.ok(server.includes("'backup_too_large_use_database_provider_backup'"));
-  assert.ok(server.includes("res.set('Cache-Control', 'no-store, private')"));
-});
-
-test('admin backup UI downloads the central snapshot when server mode is active', () => {
-  assert.ok(html.includes("'/api/v1/backup/full'"));
+test('central restore rejects backup tables exceeding the row-count limit', () => {
+  const tables = Object.fromEntries(['records','accounts','accountingPeriods','journals','journalLines','legacyRecordMap','audit','companySettings'].map(name => [name, []]));
+  tables.records = Array.from({ length: MAX_ROWS_PER_TABLE + 1 }, () => ({}));
+  const backup = { format: FORMAT, version: VERSION, createdAt: '2026-12-17T10:00:00.000Z', tables };
+  const crypto = require('node:crypto');
+  backup.integrity = { algorithm: 'sha256', digest: crypto.createHash('sha256').update(JSON.stringify(backup)).digest('hex') };
+  assert.equal(verifyCentralBackup(backup), false);
 });

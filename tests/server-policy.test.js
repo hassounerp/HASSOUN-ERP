@@ -75,9 +75,37 @@ test('custom permissions can explicitly grant a module but omitted modules stay 
   assert.equal(can(user, 'employees', 'r'), false);
 });
 
-test('supplier payment posting route is registered exactly once', () => {
+test('accounting API routes are registered exactly once', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-  assert.equal(source.split("app.post('/api/v1/accounting/sources/supplier-payments/:id/post'").length - 1, 1);
+  const route = "app.post('/api/v1/accounting/sources/supplier-payments/:id/post'";
+  assert.equal(source.split(route).length - 1, 1);
+});
+
+test('manual journal endpoint cannot bypass dedicated business-source posting validation', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  const routeStart = source.indexOf("app.post('/api/v1/accounting/journals'");
+  const routeEnd = source.indexOf("app.post('/api/v1/accounting/journals/:id/reverse'", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, 'manual journal route must exist');
+  const route = source.slice(routeStart, routeEnd);
+  assert.match(route, /sourceCheck\.source\)return fail\(res,400,'source_posting_requires_dedicated_endpoint'\)/);
+  assert.doesNotMatch(route, /source\?\.module|source\?\.recordId/);
+  assert.doesNotMatch(route, /sourceCollection/);
+});
+
+test('user management API validates delegated permission scope on create and update', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  const createStart = source.indexOf("app.post('/api/v1/users'");
+  const updateStart = source.indexOf("app.patch('/api/v1/users/:id'");
+  const passwordStart = source.indexOf("app.post('/api/v1/users/:id/password'");
+  assert.ok(createStart >= 0 && updateStart > createStart && passwordStart > updateStart);
+  const createRoute = source.slice(createStart, updateStart);
+  const updateRoute = source.slice(updateStart, passwordStart);
+  assert.match(createRoute, /permissionsWithinAuthority\(req\.user, permissions, can, ROLE_READ, ROLE_WRITE\)/);
+  assert.match(updateRoute, /permissionsWithinAuthority\(req\.user, permissions, can, ROLE_READ, ROLE_WRITE\)/);
 });

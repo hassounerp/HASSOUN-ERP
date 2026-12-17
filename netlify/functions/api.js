@@ -3,6 +3,6 @@
 const serverless = require('serverless-http');
 const app = require('../../server/server');
 
-// Keep the Express API on the same origin as the published PWA so secure
-// session cookies and the existing /api/* client requests continue to work.
+// Keep the API on the published PWA origin so secure session cookies remain
+// same-origin on desktop and mobile browsers.
 exports.handler = serverless(app);
