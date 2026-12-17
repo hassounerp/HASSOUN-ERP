@@ -102,9 +102,12 @@ async function restoreCentralBackup(client, backup, adminUserId) {
   const accounts = orderedByParent(t.accounts, 'code', 'parent_code');
   const journals = orderedByParent(t.journals, 'id', 'reversal_of');
 
-  // The migration installs a starter chart. Replace it only after proving no
-  // operational records or journal lines exist; all work remains transactional.
-  await client.query('DELETE FROM hs_accounts');
+  // The migration installs a starter chart. Delete children before parents
+  // because the self-reference uses ON DELETE RESTRICT.
+  const existingAccounts = await client.query('SELECT code,parent_code FROM hs_accounts');
+  for (const row of orderedByParent(existingAccounts.rows, 'code', 'parent_code').reverse()) {
+    await client.query('DELETE FROM hs_accounts WHERE code=$1', [row.code]);
+  }
 
   for (const row of accounts) await client.query(
     'INSERT INTO hs_accounts(code,name,account_type,parent_code,is_active,created_by,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)',
