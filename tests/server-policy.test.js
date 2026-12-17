@@ -82,3 +82,16 @@ test('accounting API routes are registered exactly once', () => {
   const route = "app.post('/api/v1/accounting/sources/supplier-payments/:id/post'";
   assert.equal(source.split(route).length - 1, 1);
 });
+
+test('manual journal endpoint cannot bypass dedicated business-source posting validation', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  const routeStart = source.indexOf("app.post('/api/v1/accounting/journals'");
+  const routeEnd = source.indexOf("app.post('/api/v1/accounting/journals/:id/reverse'", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, 'manual journal route must exist');
+  const route = source.slice(routeStart, routeEnd);
+  assert.match(route, /sourceCheck\.source\)return fail\(res,400,'source_posting_requires_dedicated_endpoint'\)/);
+  assert.doesNotMatch(route, /INSERT INTO hs_journals[^\n]*source_module/);
+  assert.doesNotMatch(route, /sourceCollection/);
+});
