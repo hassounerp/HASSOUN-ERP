@@ -28,7 +28,7 @@ const pool = new Pool({
 });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const appOrigin = process.env.APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || '';
+const appOrigin = process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || process.env.RENDER_EXTERNAL_URL || '';
 if (production && !appOrigin) throw new Error('APP_ORIGIN or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
@@ -81,6 +81,31 @@ function readCookie(req) {
   return '';
 }
 app.use((req, _res, next) => { req.cookiesToken = readCookie(req); next(); });
+app.get('/api/v1/setup/status', async (_req, res, next) => {
+  try {
+    const q = await pool.query('SELECT EXISTS(SELECT 1 FROM hs_users) AS has_users');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ needsInitialAdmin: !q.rows[0].has_users });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/setup/bootstrap', checkOrigin, loginLimiter, async (req, res, next) => {
+  const configuredToken = Buffer.from(process.env.HS_BOOTSTRAP_TOKEN || '', 'utf8');
+  const suppliedToken = Buffer.from(req.get('x-bootstrap-token') || '', 'utf8');
+  if (configuredToken.length < 32 || suppliedToken.length !== configuredToken.length ||
+      !crypto.timingSafeEqual(suppliedToken, configuredToken)) return fail(res, 404, 'setup_unavailable');
+  try {
+    const { validateBootstrapInput, createInitialAdmin } = require('./initial-admin');
+    const checked = validateBootstrapInput(req.body && req.body.username, req.body && req.body.password);
+    if (!checked.ok) return fail(res, 400, checked.error);
+    const admin = await createInitialAdmin(pool, checked.username, req.body.password);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ ok: true, user: { id: admin.id, username: admin.username, role: 'admin' } });
+  } catch (error) {
+    if (error.code === 'ADMIN_ALREADY_EXISTS') return fail(res, 409, 'initial_admin_already_exists');
+    next(error);
+  }
+});
 
 app.get('/api/v1/company-settings', currentSession, async (req, res, next) => {
   try {
@@ -1375,7 +1400,11 @@ app.use((err, _req, res, _next) => {
   if (err && (err.status === 413 || err.type === 'entity.too.large')) return res.status(413).json({ error: 'request_too_large' });
   res.status(500).json({ error: 'internal_error', requestId: id });
 });
-const server = app.listen(port, () => console.log('HASSOUN ERP API listening on ' + port));
-async function shutdown() { server.close(); await pool.end(); process.exit(0); }
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+if (require.main === module) {
+  const server = app.listen(port, () => console.log('HASSOUN ERP API listening on ' + port));
+  async function shutdown() { server.close(); await pool.end(); process.exit(0); }
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+} else {
+  module.exports = app;
+}
