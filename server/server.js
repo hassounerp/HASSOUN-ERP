@@ -33,7 +33,7 @@ if (production && !appOrigin) throw new Error('APP_ORIGIN or RENDER_EXTERNAL_URL
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
-app.use(express.json({ limit: '1mb', strict: true }));
+app.use(express.json({ limit: '10mb', strict: true }));
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const writeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
@@ -93,6 +93,39 @@ app.get('/api/v1/admin/backup', currentSession, async (req, res, next) => {
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     if (error.code === 'BACKUP_LIMIT') return fail(res, 413, 'backup_table_limit_exceeded');
+    next(error);
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.post('/api/v1/admin/restore', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+  let client;
+  try {
+    const { restoreCentralBackup } = require('./backup');
+    client = await pool.connect();
+    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_central_restore'))");
+    const admin = await client.query("SELECT id FROM hs_users WHERE id=$1 AND role='admin' AND is_active=true FOR UPDATE", [req.user.id]);
+    if (!admin.rowCount) {
+      await client.query('ROLLBACK');
+      return fail(res, 403, 'admin_required');
+    }
+    const restored = await restoreCentralBackup(client, req.body, admin.rows[0].id);
+    await client.query(
+      "INSERT INTO hs_audit(user_id,action,details) VALUES($1,'central_backup_restore',$2)",
+      [admin.rows[0].id, restored]
+    );
+    await client.query('COMMIT');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, restored });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    const known = new Set(['invalid_backup','admin_required','restore_requires_empty_database','backup_duplicate_identity','backup_reference_cycle','backup_reference_missing']);
+    if (known.has(error.message)) return fail(res, 400, error.message);
+    if (error.code === 'BACKUP_LIMIT') return fail(res, 413, 'backup_table_limit_exceeded');
+    if (error.code === '23505' || error.code === '23503' || error.code === '23514' || error.code === '55000') return fail(res, 422, 'backup_data_rejected');
     next(error);
   } finally {
     if (client) client.release();
