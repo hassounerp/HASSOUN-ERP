@@ -120,8 +120,8 @@ async function restoreCentralBackup(client, backup, adminUserId) {
   );
 
   for (const row of t.records) await client.query(
-    'INSERT INTO hs_records(collection,record_id,payload,version,created_by,updated_by,created_at,updated_at,deleted_at) VALUES($1,$2,$3,$4,$5,$5,$6,$7,$8)',
-    [row.collection,row.record_id,row.payload,row.version,adminUserId,row.created_at,row.updated_at,row.deleted_at]
+    'INSERT INTO hs_records(collection,record_id,payload,version,change_seq,created_by,updated_by,created_at,updated_at,deleted_at) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,$9)',
+    [row.collection,row.record_id,row.payload,row.version,row.change_seq,adminUserId,row.created_at,row.updated_at,row.deleted_at]
   );
 
   for (const row of journals) await client.query(
