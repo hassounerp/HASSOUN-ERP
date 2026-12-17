@@ -983,7 +983,7 @@ async function centralAccountingPage(c){
  if(AUTH_MODE!=='server'||!can('ledger','r')){c.innerHTML='<div class="panel" style="padding:20px">ليس لديك صلاحية الوصول للمحاسبة.</div>';return}
  let accounts=[],periods=[],journals=[],activeTab='overview';
  const today=new Date().toISOString().slice(0,10);
- const moneyValue=v=>{const s=String(v??'0').trim(),negative=s.startsWith('-'),raw=negative?s.slice(1):s,[whole,fraction='']=raw.split('.');return (negative?'-':'')+whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')+'.'+(fraction+'00').slice(0,2)};
+ const moneyValue=v=>{const s=String(v??'0').trim(),negative=s.startsWith('-'),raw=negative?s.slice(1):s,[whole,fraction='']=raw.split('.');return (negative?'-':'')+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+(fraction+'00').slice(0,2)};
  const typeNames={asset:'أصول',liability:'التزامات',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'};
  const tabs=[['overview','ملخص'],['accounts','دليل الحسابات'],['periods','الفترات المالية'],['journals','قيود اليومية'],['trial','ميزان المراجعة'],['income','قائمة الدخل'],['balance','الميزانية'],['ledger','دفتر حساب']];
  const load=async()=>{const [a,p,j]=await Promise.all([centralRequest('/api/v1/accounting/accounts','GET'),centralRequest('/api/v1/accounting/periods','GET'),centralRequest('/api/v1/accounting/journals?limit=100','GET')]);accounts=a.accounts||[];periods=p.periods||[];journals=j.journals||[]};
