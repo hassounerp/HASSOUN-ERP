@@ -115,6 +115,54 @@ app.get('/healthz', async (_req, res) => {
   catch (_) { fail(res, 503, 'database_unavailable'); }
 });
 
+const COMPANY_SETTING_LIMITS = Object.freeze({ company: 160, tagline: 240, rep: 160, phone: 40, address: 300, email: 254, tax: 80, commercial: 80 });
+function validateCompanySettings(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = Object.keys(COMPANY_SETTING_LIMITS);
+  if (Object.keys(value).some(key => !keys.includes(key))) return null;
+  const settings = {};
+  for (const key of keys) {
+    const field = value[key] === undefined || value[key] === null ? '' : value[key];
+    if (typeof field !== 'string' || field.length > COMPANY_SETTING_LIMITS[key]) return null;
+    settings[key] = field.trim();
+  }
+  return settings;
+}
+
+app.get('/api/v1/settings', currentSession, async (req, res, next) => {
+  try {
+    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+    const q = await pool.query('SELECT settings,updated_at FROM hs_company_settings WHERE singleton_id=1');
+    res.set('Cache-Control', 'no-store, private');
+    res.json({ settings: q.rows[0] ? q.rows[0].settings : {}, updatedAt: q.rows[0] ? q.rows[0].updated_at : null });
+  } catch (e) { next(e); }
+});
+
+app.put('/api/v1/settings', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+  const settings = validateCompanySettings(req.body && req.body.settings);
+  if (!settings) return fail(res, 400, 'invalid_company_settings');
+  const client = await pool.connect().catch(next);
+  if (!client) return;
+  try {
+    await client.query('BEGIN');
+    const q = await client.query(
+      'INSERT INTO hs_company_settings(singleton_id,settings,updated_by,updated_at) VALUES(1,$1,$2,now()) ON CONFLICT(singleton_id) DO UPDATE SET settings=EXCLUDED.settings,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING settings,updated_at',
+      [settings, req.user.id]
+    );
+    await client.query(
+      'INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',
+      [req.user.id, 'company_settings_update', { fields: Object.keys(settings) }]
+    );
+    await client.query('COMMIT');
+    res.set('Cache-Control', 'no-store, private');
+    res.json({ ok: true, settings: q.rows[0].settings, updatedAt: q.rows[0].updated_at });
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    next(e);
+  } finally { client.release(); }
+});
+
 app.post('/api/v1/auth/login', checkOrigin, loginLimiter, async (req, res, next) => {
   try {
     const username = typeof req.body.username === 'string' ? req.body.username.trim().slice(0, 80) : '';
