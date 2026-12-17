@@ -284,7 +284,8 @@ async function loadProjectProfitability(){
    const material=materialByProject.get(name)||{materialCost:0,unpricedQty:0,complete:true};
    const labor=sumFor('labor',name,x=>(Number(x.days)||0)*(Number(x.rate)||0)+(Number(x.extra)||0));
    const expenses=sumFor('expenses',name,x=>Number(x.amount)||0);
-   const subcontract=sumFor('subPayments',name,x=>Number(x.amount)||0);
+   const projectContractors=new Set(rows('subcontracts').filter(x=>String(x.project||'').trim()===name).map(x=>String(x.name||'').trim()));
+   const subcontract=rows('subPayments').filter(x=>projectContractors.has(String(x.contractor||'').trim())).reduce((sum,x)=>sum+(Number(x.amount)||0),0);
    const totalCost=(Number(material.materialCost)||0)+labor+expenses+subcontract;
    return {name,revenue,material:Number(material.materialCost)||0,unpriced:Number(material.unpricedQty)||0,labor,expenses,subcontract,totalCost,profit:revenue-totalCost};
   });
