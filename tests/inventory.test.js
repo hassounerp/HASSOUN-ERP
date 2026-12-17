@@ -68,3 +68,25 @@ test('stock issue updates exclude their previous movement from available balance
   assert.equal(result.ok, true);
   assert.equal(balanceArgs[2], id);
 });
+
+test('deleting a purchase is rejected when it would make stock negative', async () => {
+  const { lockAndCheckDelete } = require('../server/inventory');
+  const client = { query: async sql => sql.includes('SELECT COALESCE(SUM(') ? { rows: [{ available: '3' }] } : { rows: [] } };
+  const result = await lockAndCheckDelete(client, {
+    collection: 'purchases',
+    data: { item: 'Cement', warehouse: 'Main', qty: 5 }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'stock_delete_would_overdraw');
+});
+
+test('deleting a return is rejected when it would make stock negative', async () => {
+  const { lockAndCheckDelete } = require('../server/inventory');
+  const client = { query: async sql => sql.includes('SELECT COALESCE(SUM(') ? { rows: [{ available: '2' }] } : { rows: [] } };
+  const result = await lockAndCheckDelete(client, {
+    collection: 'issues',
+    data: { item: 'Cement', warehouse: 'Main', qty: 4, type: 'مرتجع' }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'stock_delete_would_overdraw');
+});
