@@ -28,7 +28,7 @@ test('server exports Express for Netlify and still listens when run directly', (
   const source = read('server/server.js');
   assert.match(source, /if \(require\.main === module\)/);
   assert.match(source, /module\.exports = app/);
-  assert.match(source, /DEPLOY_PRIME_URL/);
+  assert.match(source, /process\.env\.URL/);
   assert.match(source, /HS_BOOTSTRAP_TOKEN/);
 });
 
