@@ -46,14 +46,11 @@ async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
   const result = await client.query(`
     SELECT COALESCE(SUM(
       CASE
-        WHEN collection = 'items' AND COALESCE(payload->>'openingQty','') ~ '^[0-9]+([.][0-9]+)?
-
+        WHEN collection = 'items' AND COALESCE(payload->>'openingQty','') SIMILAR TO '[0-9]+([.][0-9]+)?'
           THEN (payload->>'openingQty')::numeric
-        WHEN collection = 'purchases' AND COALESCE(payload->>'qty','') ~ '^[0-9]+([.][0-9]+)?
-
+        WHEN collection = 'purchases' AND COALESCE(payload->>'qty','') SIMILAR TO '[0-9]+([.][0-9]+)?'
           THEN (payload->>'qty')::numeric
-        WHEN collection = 'issues' AND COALESCE(payload->>'qty','') ~ '^[0-9]+([.][0-9]+)?
-
+        WHEN collection = 'issues' AND COALESCE(payload->>'qty','') SIMILAR TO '[0-9]+([.][0-9]+)?'
           THEN CASE WHEN payload->>'type' IN ('مرتجع','تسوية إضافة') THEN (payload->>'qty')::numeric ELSE -(payload->>'qty')::numeric END
         ELSE 0
       END
@@ -61,11 +58,11 @@ async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
     FROM hs_records
     WHERE deleted_at IS NULL
       AND (
-        (collection = 'items' AND payload->>'name' = $1 AND COALESCE(payload->>'warehouse','غير محدد') = $2)
+        (collection = 'items' AND payload->>'name' = $1 AND COALESCE(NULLIF(payload->>'warehouse',''),'غير محدد') = $2)
         OR (collection = 'purchases' AND payload->>'item' = $1 AND payload->>'warehouse' = $2)
         OR (collection = 'issues' AND payload->>'item' = $1 AND payload->>'warehouse' = $2 AND ($3::uuid IS NULL OR record_id <> $3::uuid))
       )
-  `, [data.item, data.warehouse, id || null]);
+  `
   const available = Number(result.rows[0]?.available || 0);
   if (!Number.isFinite(available) || available < Number(data.qty)) {
     return { ok: false, status: 409, error: 'insufficient_stock', available: Number.isFinite(available) ? available : 0 };
