@@ -92,15 +92,22 @@ app.put('/api/v1/company-settings', checkOrigin, writeLimiter, currentSession, a
   if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
   const checked = validateCompanySettings(req.body);
   if (!checked.ok) return fail(res, 400, checked.error);
+  let client;
   try {
-    const result = await pool.query(
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(
       'INSERT INTO hs_company_settings(singleton_id,settings,updated_by,updated_at) VALUES(1,$1,$2,now()) ON CONFLICT(singleton_id) DO UPDATE SET settings=EXCLUDED.settings,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING settings,updated_at',
       [checked.settings, req.user.id]
     );
-    await pool.query("INSERT INTO hs_audit(user_id,action,details) VALUES($1,'company_settings_update',$2)", [req.user.id, { fields: Object.keys(checked.settings).filter(key => key !== 'logo') }]);
+    await client.query("INSERT INTO hs_audit(user_id,action,details) VALUES($1,'company_settings_update',$2)", [req.user.id, { fields: Object.keys(checked.settings).filter(key => key !== 'logo') }]);
+    await client.query('COMMIT');
     res.setHeader('Cache-Control', 'no-store');
     res.json({ settings: result.rows[0].settings, updatedAt: result.rows[0].updated_at });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    next(error);
+  } finally { if (client) client.release(); }
 });
 
 app.get('/api/v1/admin/backup', writeLimiter, currentSession, async (req, res, next) => {
