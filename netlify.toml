@@ -17,8 +17,14 @@
 [context.deploy-preview]
   command = "npm install --omit=dev"
 
+[context.deploy-preview.environment]
+  HS_DISABLE_API = "true"
+
 [context.branch-deploy]
   command = "npm install --omit=dev"
+
+[context.branch-deploy.environment]
+  HS_DISABLE_API = "true"
 
 [functions]
   directory = "netlify/functions"
