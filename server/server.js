@@ -1415,6 +1415,7 @@ app.use((err, _req, res, _next) => {
   const id = crypto.randomUUID();
   console.error('request failed', id, err && err.message);
   if (res.headersSent) return;
+  if (err && (err.status === 413 || err.type === 'entity.too.large')) return res.status(413).json({ error: 'request_too_large' });
   res.status(500).json({ error: 'internal_error', requestId: id });
 });
 const server = app.listen(port, () => console.log('HASSOUN ERP API listening on ' + port));
