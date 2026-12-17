@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14243a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'">
+<title>تهيئة HASSOUN ERP</title>
+<style>
+:root{color-scheme:dark;font-family:Tahoma,Arial,sans-serif;background:#0b1422;color:#eef4fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at top,#203b59,#0b1422 65%)}
+main{width:min(100%,480px);padding:28px;border:1px solid #38516c;border-radius:22px;background:#14243a;box-shadow:0 24px 70px #0008}
+h1{margin:0 0 8px;font-size:25px}p{color:#b9c9da;line-height:1.8}.hint{font-size:13px}
+label{display:block;margin:18px 0 7px;font-size:14px;color:#d8e5f2}
+input{width:100%;padding:13px;border:1px solid #48617c;border-radius:10px;background:#0c1929;color:white;font-size:16px;direction:ltr}
+button{width:100%;margin-top:22px;padding:14px;border:0;border-radius:10px;background:#39a6a0;color:#071a25;font-weight:bold;font-size:16px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.message{padding:12px;border-radius:10px;background:#0b1928;margin-top:16px;white-space:pre-wrap;line-height:1.7}.hidden{display:none}
+</style>
+</head>
+<body><main>
+<h1>تهيئة HASSOUN ERP</h1>
+<p>إنشاء حساب المدير الأول. تعمل هذه الصفحة مرة واحدة فقط عندما تكون قاعدة البيانات بلا مستخدمين.</p>
+<div id="status" class="message">جارٍ فحص حالة النظام...</div>
+<form id="setup" class="hidden">
+<label for="token">رمز التهيئة السري</label><input id="token" type="password" autocomplete="off" required minlength="32" placeholder="أدخل الرمز المُعد في Netlify">
+<label for="username">اسم مستخدم المدير</label><input id="username" autocomplete="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9_.-]+" placeholder="owner">
+<label for="password">كلمة مرور قوية (16 حرفاً على الأقل)</label><input id="password" type="password" autocomplete="new-password" required minlength="16" maxlength="200">
+<button id="submit" type="submit">إنشاء حساب المدير</button>
+</form>
+<p class="hint">بعد إنشاء المدير، احذف HS_BOOTSTRAP_TOKEN من متغيرات Netlify. لا تشارك رمز التهيئة أو كلمة المرور.</p>
+</main>
+<script>
+(() => {
+ const status=document.getElementById('status'),form=document.getElementById('setup'),button=document.getElementById('submit');
+ const show=message=>{status.textContent=message};
+ async function check(){
+  try{
+   const response=await fetch('/api/v1/setup/status',{credentials:'same-origin',cache:'no-store'}),data=await response.json();
+   if(!response.ok)throw new Error();
+   if(data.needsInitialAdmin){show('النظام جديد ولا يوجد مدير بعد. أدخل رمز التهيئة وبيانات المدير.');form.classList.remove('hidden')}
+   else show('تم إعداد المدير بالفعل. انتقل إلى صفحة تسجيل الدخول.');
+  }catch(_){show('تعذر الاتصال بالخادم. تأكد من نشر API وإعداد DATABASE_URL.')}
+ }
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();button.disabled=true;show('جارٍ إنشاء حساب المدير...');
+  try{
+   const response=await fetch('/api/v1/setup/bootstrap',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-bootstrap-token':document.getElementById('token').value},body:JSON.stringify({username:document.getElementById('username').value,password:document.getElementById('password').value})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error==='setup_unavailable'?'رمز التهيئة غير صحيح أو غير مُعد.':data.error==='initial_admin_already_exists'?'تم إنشاء المدير من قبل.':data.error||'فشل إنشاء المدير.');
+   form.reset();show('تم إنشاء حساب المدير بنجاح. سيتم نقلك إلى تسجيل الدخول.');setTimeout(()=>location.assign('/'),900);
+  }catch(error){show(error.message||'حدث خطأ غير متوقع.')}
+  finally{button.disabled=false}
+ });
+ check();
+})();
+</script></body></html>
