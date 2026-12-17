@@ -184,7 +184,7 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'version_conflict', currentVersion: old.rows[0].version });
       }
-      const updated = await client.query(`UPDATE hs_records SET payload=$3,version=version+1,change_seq=nextval('hs_record_change_seq'),updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at`, [collection,id,data,req.user.id]);
+      const updated = await client.query(`UPDATE hs_records SET payload=$3,version=version+1,updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at`, [collection,id,data,req.user.id]);
       await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'update',collection,id]);
       await client.query('COMMIT');
       return res.json({ record: { id: updated.rows[0].record_id, data: updated.rows[0].payload, version: updated.rows[0].version, updatedAt: updated.rows[0].updated_at, deletedAt: updated.rows[0].deleted_at } });
@@ -226,7 +226,7 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
       if (posted.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'certificate_already_posted_immutable'); }
       if (certificate.rowCount && certificate.rows[0].payload.status === 'معتمد' && req.user.role !== 'admin') { await client.query('ROLLBACK'); return fail(res,403,'certificate_approval_requires_admin'); }
     }
-    const q = await client.query(`UPDATE hs_records SET version=version+1,change_seq=nextval('hs_record_change_seq'),deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version`, [collection,id,expected,req.user.id]);
+    const q = await client.query(`UPDATE hs_records SET version=version+1,deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version`, [collection,id,expected,req.user.id]);
     if (!q.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'version_conflict_or_missing'); }
     await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'delete',collection,id]);
     await client.query('COMMIT');
