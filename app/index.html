@@ -617,7 +617,27 @@ const navSet=a=>{try{localStorage.setItem('hs_nav_open',JSON.stringify(a))}catch
 const navGroupOf=id=>{const g=NAV_GROUPS.find(x=>x[2].includes(id));return g?g[0]:(id==='dashboard'||!id?null:'other')};
 function navFilter(){const q=_navQ.trim().toLowerCase(),n=document.getElementById('nav');if(!n)return;
  n.querySelectorAll('.ngrp').forEach(s=>{let any=false;s.querySelectorAll('.gbody button').forEach(b=>{const m=!q||b.textContent.toLowerCase().includes(q);b.style.display=m?'':'none';if(m)any=true});s.style.display=any?'':'none';s.classList.toggle('searching',!!q)})}
+function canViewModule(id){
+ if(id==='dashboard')return true;
+ if(id==='settings')return false; // central company settings are hidden until backed by the server API
+ if(id==='health')return !!SERVER_USER&&SERVER_USER.role==='admin';
+ if(id==='users'||id==='audit'||id==='backup'||id==='ledger')return can(id,'r');
+ const requirements={
+  reports:['clientPayments','expenses','purchases','payroll','labor'],
+  profit:['projects','projectItems','clientPayments','expenses','labor'],
+  stock:['items','purchases','issues'],
+  alerts:['cheques','items','equipment'],
+  monthly:['clientPayments','expenses','purchases','payroll','transfers'],
+  balances:['clients','suppliers','craftsmen','employees','subcontracts','clientPayments','supplierPayments','payroll'],
+  treasury:['accounts','transfers','cheques','clientPayments','expenses'],
+  statements:['clients','employees','craftsmen','subcontracts','clientPayments','payroll','projects']
+ };
+ if(requirements[id])return requirements[id].every(name=>can(name,'r'));
+ return can(id,'r');
+}
+const _centralGo=go;go=function(id){if(AUTH_MODE==='server'&&SERVER_USER&&!canViewModule(id))return toast('هذا القسم غير متاح حسب صلاحيات حسابك');return _centralGo(id)};
 const _navG=navBuild;navBuild=function(){const n=document.getElementById('nav');if(!n)return _navG();const st=n.scrollTop;_navG();
+ if(AUTH_MODE==='server'&&SERVER_USER)n.querySelectorAll('button[data-id]').forEach(button=>{if(!canViewModule(button.dataset.id))button.remove()});
  let dash=null;const items=[],tail=[],seen=new Set();let inTail=false;
  [...n.children].forEach(e=>{if(e.classList.contains('navlabel')){if(e.textContent.trim().startsWith('الحساب'))inTail=true;if(inTail)tail.push(e);return}
   if(inTail){tail.push(e);return}const id=e.dataset.id;if(id==='dashboard'){dash=e;return}if(!id||seen.has(id))return;seen.add(id);items.push(e)});
