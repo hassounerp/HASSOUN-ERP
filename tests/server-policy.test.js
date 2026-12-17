@@ -74,3 +74,10 @@ test('custom permissions can explicitly grant a module but omitted modules stay 
   assert.equal(can(user, 'projects', 'w'), false);
   assert.equal(can(user, 'employees', 'r'), false);
 });
+
+test('supplier payment posting route is registered exactly once', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  assert.equal(source.split("app.post('/api/v1/accounting/sources/supplier-payments/:id/post'").length - 1, 1);
+});
