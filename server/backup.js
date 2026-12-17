@@ -126,6 +126,8 @@ async function restoreCentralBackup(client, backup, adminUserId) {
     'INSERT INTO hs_records(collection,record_id,payload,version,change_seq,created_by,updated_by,created_at,updated_at,deleted_at) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,$9)',
     [row.collection,row.record_id,row.payload,row.version,row.change_seq,adminUserId,row.created_at,row.updated_at,row.deleted_at]
   );
+  // Do not let later writes in a caller-owned transaction bypass the trigger.
+  await client.query("SELECT set_config('hassoun.restore_change_seq', 'off', true)");
 
   for (const row of journals) await client.query(
     'INSERT INTO hs_journals(id,journal_no,period_id,journal_date,description,reference,reversal_of,status,total,created_by,created_at,source_module,source_record_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
