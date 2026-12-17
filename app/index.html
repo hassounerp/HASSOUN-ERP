@@ -1003,30 +1003,17 @@ async function legacyMigrationImport(){
 }
 
 
-/* ===== v11.2.3: prevent unsynchronized writes from central-login sessions =====
-   The central API login is active, but continuous CRUD sync is not yet implemented.
-   Never let a central user mistake device-local writes for shared company records.
+/* v11.3.7: central CRUD uses the shared API and optimistic concurrency.
+   Direct whole-database local saves remain disabled in central mode; record
+   create/update/delete operations go through centralSyncClient and server policy.
 */
-const _v1123Render=render;
+const _v1137Render=render;
 render=function(){
- _v1123Render();
+ _v1137Render();
  if(AUTH_MODE==='server'&&SES){
   const c=document.getElementById('content');
-  if(c)c.insertAdjacentHTML('afterbegin','<div class="hint" role="status" style="margin-bottom:14px;border-inline-start:4px solid #b7791f;background:#fff8e8;padding:12px"><b>وضع الحساب المركزي — قراءة فقط</b><br>المزامنة المستمرة بين الأجهزة لم تكتمل بعد. لن يسمح البرنامج بحفظ أو حذف سجلات محلية من جلسة الحساب المركزي حتى لا تظهر بيانات غير متزامنة على أنها بيانات الشركة.</div>');
+  if(c)c.insertAdjacentHTML('afterbegin','<div class="hint" role="status" style="margin-bottom:14px;border-inline-start:4px solid #148b83;background:#eef8f6;padding:12px"><b>اتصال الشركة المركزي</b><br>الحفظ والتعديل والحذف يتم على الخادم المشترك وفق صلاحيات حسابك، مع تحديث تلقائي للبيانات عند الاتصال.</div>');
  }
-};
-const _v1123Can=can;
-can=function(id,act){
- if(AUTH_MODE==='server'&&act&&act!=='r')return false;
- return _v1123Can(id,act);
-};
-const _v1123SaveDB=saveDB;
-saveDB=function(data){
- if(AUTH_MODE==='server'){
-  toast('الحساب المركزي للقراءة فقط حتى اكتمال المزامنة. استخدم الحساب المحلي للعمل على بيانات هذا الجهاز.');
-  return false;
- }
- return _v1123SaveDB(data);
 };
 
 
