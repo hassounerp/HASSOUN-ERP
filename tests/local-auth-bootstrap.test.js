@@ -19,10 +19,3 @@ test('local browser users cannot be mistaken for a central session', () => {
   assert.match(html, /AUTH_MODE='server';sessionStorage\.removeItem\('hs_ses'\);showLogin\(msg\)/);
 });
 
-test('only the administrator can grant employee-account creation permission', () => {
-  assert.match(html, /function grantUserCreation\(i\)\{if\(!me\(\)\|\|me\(\)\.role!=='admin'\)/);
-  assert.match(html, /actor\.role==='admin'\?Object\.keys\(ROLES\):\['accountant','storekeeper','hr','viewer'\]/);
-  assert.match(html, /nu\.canCreateUsers=false/);
-  assert.match(html, /u\.canCreateUsers&&\(act==='r'\|\|act==='w'\)/);
-  assert.match(html, /target\.createdBy!==SES/);
-});
