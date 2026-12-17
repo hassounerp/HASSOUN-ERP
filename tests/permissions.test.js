@@ -11,6 +11,7 @@ const ctx={
   ADMIN_ONLY:['users','audit','settings','backup'],
   WR:{accountant:['clients','projects'],storekeeper:['items'],hr:['employees'],viewer:[]},
   current:null,
+  SERVER_USER:null,
   me:null,
   can(){return false}
 };
