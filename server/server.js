@@ -27,7 +27,7 @@ const pool = new Pool({
 });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const appOrigin = process.env.APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || '';
+const appOrigin = process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || process.env.RENDER_EXTERNAL_URL || '';
 if (production && !appOrigin) throw new Error('APP_ORIGIN or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
@@ -1362,7 +1362,11 @@ app.use((err, _req, res, _next) => {
   if (res.headersSent) return;
   res.status(500).json({ error: 'internal_error', requestId: id });
 });
-const server = app.listen(port, () => console.log('HASSOUN ERP API listening on ' + port));
-async function shutdown() { server.close(); await pool.end(); process.exit(0); }
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+if (require.main === module) {
+  const server = app.listen(port, () => console.log('HASSOUN ERP API listening on ' + port));
+  async function shutdown() { server.close(); await pool.end(); process.exit(0); }
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+} else {
+  module.exports = app;
+}
