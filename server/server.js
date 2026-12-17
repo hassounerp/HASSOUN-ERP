@@ -39,6 +39,9 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHe
 const writeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
 
 function fail(res, status, code) { return res.status(status).json({ error: code }); }
+function accountingSourceModuleForCollection(collection) {
+  return ({ clientPayments: 'client_payments', expenses: 'expenses', purchases: 'purchases', supplierPayments: 'supplier_payments', subPayments: 'sub_payments', transfers: 'transfers', cheques: 'cheques' })[collection] || null;
+}
 
 function checkOrigin(req, res, next) {
   const origin = req.get('origin');
@@ -171,6 +174,11 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
     if (old.rowCount) {
+      const sourceModule = accountingSourceModuleForCollection(collection);
+      if (sourceModule) {
+        const postedSource = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [sourceModule,id]);
+        if (postedSource.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'accounting_source_already_posted_immutable'); }
+      }
       if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
         const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
         const posted = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [moduleName,id]);
@@ -219,6 +227,13 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
     await client.query('BEGIN');
+    const sourceModule = accountingSourceModuleForCollection(collection);
+    if (sourceModule) {
+      const source = await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
+      const postedSource = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [sourceModule,id]);
+      if (postedSource.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'accounting_source_already_posted_immutable'); }
+      if (!source.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'version_conflict_or_missing'); }
+    }
     if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
       const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
       const certificate = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
