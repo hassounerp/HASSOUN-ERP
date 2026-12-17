@@ -12,6 +12,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: APP_ORIGIN
+        value: app://hassoun-erp
       - key: TRUST_PROXY
         value: "true"
       - key: SESSION_HOURS
