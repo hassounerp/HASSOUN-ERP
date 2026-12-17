@@ -1,5 +1,5 @@
 [build]
-  command = "printf '{"context":"%s"}' "$CONTEXT" > netlify/functions/deploy-context.json && npm install --omit=dev"
+  command = "printf '{\"context\":\"%s\"}' \"$CONTEXT\" > netlify/functions/deploy-context.json && npm install --omit=dev"
   publish = "app"
 
 [build.environment]
@@ -11,7 +11,7 @@
 
 # Apply schema changes only to the explicitly configured production database.
 [context.production]
-  command = "printf '{"context":"%s"}' "$CONTEXT" > netlify/functions/deploy-context.json && npm install --omit=dev && npm run server:migrate"
+  command = "printf '{\"context\":\"%s\"}' \"$CONTEXT\" > netlify/functions/deploy-context.json && npm install --omit=dev && npm run server:migrate"
 
 # Preview/branch deploys must never run migrations against the production DB.
 [context.deploy-preview]
