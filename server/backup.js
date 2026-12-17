@@ -119,6 +119,9 @@ async function restoreCentralBackup(client, backup, adminUserId) {
     [row.id,row.name,row.start_date,row.end_date,adminUserId,row.created_at]
   );
 
+  // The commit-ordered trigger normally assigns a fresh cursor. During this
+  // transaction-scoped restore only, preserve the verified backup cursor values.
+  await client.query("SELECT set_config('hassoun.restore_change_seq', 'on', true)");
   for (const row of t.records) await client.query(
     'INSERT INTO hs_records(collection,record_id,payload,version,change_seq,created_by,updated_by,created_at,updated_at,deleted_at) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,$9)',
     [row.collection,row.record_id,row.payload,row.version,row.change_seq,adminUserId,row.created_at,row.updated_at,row.deleted_at]
