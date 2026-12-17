@@ -644,7 +644,7 @@ function canViewModule(id){
 }
 const _centralGo=go;go=function(id){if(AUTH_MODE==='server'&&SERVER_USER&&!canViewModule(id))return toast('هذا القسم غير متاح حسب صلاحيات حسابك');return _centralGo(id)};
 const _navG=navBuild;navBuild=function(){const n=document.getElementById('nav');if(!n)return _navG();const st=n.scrollTop;_navG();
- if(AUTH_MODE==='server'&&SERVER_USER)n.querySelectorAll('button[data-id]').forEach(button=>{if(!canViewModule(button.dataset.id))button.remove()});
+ if(AUTH_MODE==='server'&&SERVER_USER)n.querySelectorAll('[data-id]').forEach(button=>{if(!canViewModule(button.dataset.id))button.remove()});
  let dash=null;const items=[],tail=[],seen=new Set();let inTail=false;
  [...n.children].forEach(e=>{if(e.classList.contains('navlabel')){if(e.textContent.trim().startsWith('الحساب'))inTail=true;if(inTail)tail.push(e);return}
   if(inTail){tail.push(e);return}const id=e.dataset.id;if(id==='dashboard'){dash=e;return}if(!id||seen.has(id))return;seen.add(id);items.push(e)});
