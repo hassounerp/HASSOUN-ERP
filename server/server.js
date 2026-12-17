@@ -453,6 +453,56 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
 /* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
 const accounting = require('./accounting');
 
+app.get('/api/v1/backup/full', currentSession, async (req, res, next) => {
+  let client;
+  try {
+    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+    client = await pool.connect();
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const [records, accounts, periods, journals, lines, audit, settings, migrations] = await Promise.all([
+      client.query('SELECT collection,record_id,payload,version,change_seq,created_by,updated_by,created_at,updated_at,deleted_at FROM hs_records ORDER BY collection,record_id'),
+      client.query('SELECT code,name,account_type,parent_code,is_active,created_by,created_at FROM hs_accounts ORDER BY code'),
+      client.query('SELECT id,name,start_date,end_date,is_closed,closed_by,closed_at,created_by,created_at FROM hs_accounting_periods ORDER BY start_date,id'),
+      client.query('SELECT id,journal_no,period_id,journal_date,description,reference,reversal_of,status,total,created_by,created_at,source_module,source_record_id FROM hs_journals ORDER BY journal_no'),
+      client.query('SELECT id,journal_id,line_no,account_code,debit,credit,memo FROM hs_journal_lines ORDER BY journal_id,line_no'),
+      client.query('SELECT id,user_id,action,collection,record_id,details,created_at FROM hs_audit ORDER BY id'),
+      client.query('SELECT singleton_id,settings,updated_by,updated_at FROM hs_company_settings WHERE singleton_id=1'),
+      client.query('SELECT name,applied_at FROM hs_schema_migrations ORDER BY name')
+    ]);
+    const snapshot = {
+      app: 'HASSOUN ERP',
+      format: 'hassoun-central-business-backup',
+      formatVersion: 1,
+      createdAt: new Date().toISOString(),
+      databaseSnapshot: true,
+      excludedForSecurity: ['password hashes and salts', 'active login sessions'],
+      data: {
+        records: records.rows,
+        accounts: accounts.rows,
+        accountingPeriods: periods.rows,
+        journals: journals.rows,
+        journalLines: lines.rows,
+        audit: audit.rows,
+        companySettings: settings.rows[0] || null,
+        appliedMigrations: migrations.rows
+      }
+    };
+    const body = JSON.stringify(snapshot);
+    if (Buffer.byteLength(body, 'utf8') > 4 * 1024 * 1024) {
+      await client.query('ROLLBACK');
+      client.release(); client = null;
+      return fail(res, 413, 'backup_too_large_use_database_provider_backup');
+    }
+    await client.query('COMMIT');
+    res.set('Cache-Control', 'no-store, private');
+    res.set('Content-Disposition', 'attachment; filename="HASSOUN_ERP_Central_Backup_' + new Date().toISOString().slice(0,10) + '.json"');
+    res.type('application/json').send(body);
+  } catch (e) {
+    if (client) try { await client.query('ROLLBACK'); } catch (_) {}
+    next(e);
+  } finally { if (client) client.release(); }
+});
+
 app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next) => {
   try {
     for (const collection of ['projects', 'items', 'purchases', 'issues']) {
