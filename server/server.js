@@ -521,7 +521,7 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
 /* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
 app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next) => {
   try {
-    for (const collection of ['projects', 'items', 'purchases', 'issues']) {
+    for (const collection of ['projects', 'projectItems', 'items', 'purchases', 'issues', 'labor', 'expenses', 'subcontracts', 'subPayments']) {
       if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
     }
     const q = await pool.query(
