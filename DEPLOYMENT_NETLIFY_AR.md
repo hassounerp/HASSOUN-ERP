@@ -11,6 +11,7 @@
 - أمر البناء يثبت اعتماديات الإنتاج ويطبق ترحيلات PostgreSQL. لا تبدأ أول Deploy قبل ضبط `DATABASE_URL`.
 
 ## متغيرات Netlify
+- ترحيلات قاعدة البيانات تعمل في سياق Production فقط. معاينات Pull Request وBranch Deploy لا تنفذ migrations؛ خصص لها فرع Neon منفصلًا وقيمة `DATABASE_URL` مستقلة إذا أردت اختبار API عليها. لا توصل معاينة التطوير بقاعدة بيانات الشركة الإنتاجية.
 من Project configuration → Environment variables أضف:
 - `DATABASE_URL`: رابط اتصال Neon PostgreSQL، سري، ويجب أن يكون متاحاً لـ Build وFunctions.
 - `HS_BOOTSTRAP_TOKEN`: رمز عشوائي سري لا يقل عن 32 حرفاً، متاح لـ Functions. لا تضعه في Git أو عنوان URL.
