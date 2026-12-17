@@ -1171,24 +1171,14 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
   if(!checked.ok)return fail(res,400,checked.error);
   const sourceCheck=accounting.validateJournalSource(req.body);
   if(!sourceCheck.ok)return fail(res,400,sourceCheck.error);
+  // Business-source journals must use their dedicated posting endpoint.
+  // Those handlers lock the source record, validate its authoritative payload,
+  // enforce its department permission and create the journal atomically.
+  if(sourceCheck.source)return fail(res,400,'source_posting_requires_dedicated_endpoint');
   let client;
   try{
     client=await pool.connect();await client.query('BEGIN');
     const j=checked.journal;
-    const source=sourceCheck.source;
-    if(source){
-      const sourceCollection=({
-        client_payments:'clientPayments',
-        supplier_payments:'supplierPayments',
-        sub_payments:'subPayments',
-        expenses:'expenses',
-        purchases:'purchases',
-        transfers:'transfers',
-        cheques:'cheques'
-      })[source.module];
-      const exists=await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR SHARE',[sourceCollection,source.recordId]);
-      if(!exists.rowCount){await client.query('ROLLBACK');return fail(res,404,'journal_source_not_found')}
-    }
     const period=await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE',[j.date]);
     if(!period.rowCount){await client.query('ROLLBACK');return fail(res,409,'accounting_period_missing')}
     if(period.rows[0].is_closed){await client.query('ROLLBACK');return fail(res,409,'accounting_period_closed')}
