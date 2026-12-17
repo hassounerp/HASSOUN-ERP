@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const FORMAT = 'hassoun-erp-central-backup';
 const VERSION = 1;
 const MAX_ROWS_PER_TABLE = 100000;
+const MAX_BACKUP_BYTES = 9 * 1024 * 1024;
 const TABLES = {
   records: ['collection','record_id','payload','version','change_seq','created_by','updated_by','created_at','updated_at','deleted_at'],
   accounts: ['code','name','account_type','parent_code','is_active','created_by','created_at'],
@@ -36,6 +37,9 @@ async function createCentralBackup(client, now = new Date()) {
     backup.tables[name] = result.rows;
   }
   const canonical = JSON.stringify(backup);
+  if (Buffer.byteLength(canonical, 'utf8') > MAX_BACKUP_BYTES) {
+    const error = new Error('backup_size_limit_exceeded'); error.code = 'BACKUP_LIMIT'; throw error;
+  }
   return { ...backup, integrity: { algorithm: 'sha256', digest: crypto.createHash('sha256').update(canonical).digest('hex') } };
 }
 
@@ -46,6 +50,7 @@ function verifyCentralBackup(value) {
       !value.integrity || value.integrity.algorithm !== 'sha256' ||
       typeof value.integrity.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.integrity.digest)) return false;
   const names = Object.keys(TABLES);
+  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > MAX_BACKUP_BYTES + 256) return false;
   if (Object.keys(value.tables).length !== names.length || names.some(name => !Array.isArray(value.tables[name]))) return false;
   for (const name of names) {
     const rows = value.tables[name];
@@ -157,4 +162,4 @@ async function restoreCentralBackup(client, backup, adminUserId) {
   return { records: t.records.length, accounts: accounts.length, periods: t.accountingPeriods.length, journals: journals.length, journalLines: t.journalLines.length, legacyMaps: t.legacyRecordMap.length, auditEntries: t.audit.length };
 }
 
-module.exports = { FORMAT, VERSION, MAX_ROWS_PER_TABLE, createCentralBackup, verifyCentralBackup, restoreCentralBackup };
+module.exports = { FORMAT, VERSION, MAX_ROWS_PER_TABLE, MAX_BACKUP_BYTES, createCentralBackup, verifyCentralBackup, restoreCentralBackup };
