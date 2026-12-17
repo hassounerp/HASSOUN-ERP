@@ -92,6 +92,6 @@ test('manual journal endpoint cannot bypass dedicated business-source posting va
   assert.ok(routeStart >= 0 && routeEnd > routeStart, 'manual journal route must exist');
   const route = source.slice(routeStart, routeEnd);
   assert.match(route, /sourceCheck\.source\)return fail\(res,400,'source_posting_requires_dedicated_endpoint'\)/);
-  assert.doesNotMatch(route, /INSERT INTO hs_journals[^\n]*source_module/);
+  assert.doesNotMatch(route, /source\?\.module|source\?\.recordId/);
   assert.doesNotMatch(route, /sourceCollection/);
 });
