@@ -941,6 +941,15 @@ saveDB=function(data){
 
 
 /* v11.3.2: central administrator user management */
+async function centralAuditPage(c){
+ if(AUTH_MODE!=='server'||!SERVER_USER||SERVER_USER.role!=='admin'){c.innerHTML='<div class="panel" style="padding:20px">سجل التدقيق متاح لمدير النظام فقط.</div>';return}
+ c.innerHTML='<div class="welcome"><div><h2>سجل التدقيق المركزي</h2><p>جارٍ تحميل آخر العمليات من قاعدة البيانات</p></div></div><div class="panel" style="padding:18px">جارٍ التحميل...</div>';
+ try{
+  const data=await centralRequest('/api/v1/audit','GET'),events=Array.isArray(data.events)?data.events:[];
+  c.innerHTML=`<div class="welcome"><div><h2>سجل التدقيق المركزي</h2><p>${events.length} عملية — محفوظة على الخادم</p></div><button class="btn secondary" id="centralAuditRefresh">تحديث</button></div><div class="panel"><div class="tablewrap"><table><thead><tr><th>التاريخ والوقت</th><th>المستخدم</th><th>العملية</th><th>القسم</th><th>التفاصيل</th></tr></thead><tbody>${events.map(row=>'<tr><td>'+esc(new Date(row.created_at).toLocaleString('ar-EG'))+'</td><td>'+esc(row.user_id||'—')+'</td><td>'+esc(row.action||'')+'</td><td>'+esc(row.collection||'—')+'</td><td>'+esc(JSON.stringify(row.details||{}))+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد عمليات مسجلة</td></tr>'}</tbody></table></div></div>`;
+  c.querySelector('#centralAuditRefresh').onclick=()=>centralAuditPage(c);
+ }catch(error){c.innerHTML='<div class="panel" style="padding:20px">تعذر تحميل سجل التدقيق: '+esc(error.message||'خطأ')+'</div>'}
+}
 async function centralUsersPage(c){
  if(AUTH_MODE!=='server'||!SERVER_USER||(SERVER_USER.role!=='admin'&&SERVER_USER.can_manage_users!==true)){
   c.innerHTML='<div class="panel" style="padding:20px"><b>إدارة المستخدمين المركزية متاحة لمدير الشركة بعد تسجيل الدخول إلى الخادم.</b></div>';return;
@@ -1018,7 +1027,9 @@ render=function(){
  _v113Render();
  if(active==='users'){
   if(AUTH_MODE==='server')centralUsersPage(document.getElementById('content'));
-  else usersPage(document.getElementById('content'));
+ }
+ if(active==='audit'){
+  if(AUTH_MODE==='server')centralAuditPage(document.getElementById('content'));
  }
 };
 
