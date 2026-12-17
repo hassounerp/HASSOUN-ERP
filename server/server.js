@@ -30,7 +30,7 @@ const pool = new Pool({
 });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const appOrigin = process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || process.env.RENDER_EXTERNAL_URL || '';
+const appOrigin = process.env.APP_ORIGIN || process.env.URL || process.env.RENDER_EXTERNAL_URL || '';
 if (production && !appOrigin) throw new Error('APP_ORIGIN, DEPLOY_PRIME_URL, URL or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
