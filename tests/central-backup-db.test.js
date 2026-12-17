@@ -82,6 +82,11 @@ test('central restore preserves current admin and restores posted journals into 
     assert.equal(record.rows[0].created_by, adminId);
     assert.equal(record.rows[0].updated_by, adminId);
     assert.equal(BigInt(record.rows[0].change_seq), 42n);
+    const ordinaryWrite = await client.query(
+      "INSERT INTO hs_records(collection,record_id,payload,version,change_seq,created_by,updated_by) VALUES('clients',$1,'{}'::jsonb,1,7,$2,$2) RETURNING change_seq",
+      ['55555555-5555-4555-8555-555555555555', adminId]
+    );
+    assert.ok(BigInt(ordinaryWrite.rows[0].change_seq) > 42n, 'ordinary writes must resume trigger-assigned cursors after restore');
     const audit = await client.query("SELECT user_id FROM hs_audit WHERE action='old_action'");
     assert.equal(audit.rows[0].user_id, adminId);
     await assert.rejects(restoreCentralBackup(client, backup, adminId), /restore_requires_empty_database/);
