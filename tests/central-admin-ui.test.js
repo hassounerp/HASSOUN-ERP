@@ -59,3 +59,11 @@ test('central navigation hides unassigned departments and blocks direct navigati
   assert.match(html, /const collection=id==='ledger'\?'accounts':id/);
   assert.match(html, /const identity=await centralRequest\('\/api\/v1\/auth\/me','GET'\)/);
 });
+
+test('company identity and logo settings are shared through the central server', () => {
+  assert.match(html, /async function centralSettingsPage\(c\)/);
+  assert.match(html, /centralRequest\('\/api\/v1\/company-settings','GET'\)/);
+  assert.match(html, /centralRequest\('\/api\/v1\/company-settings','PUT',settings\)/);
+  assert.match(html, /loadCentralCompanySettings\(\)/);
+  assert.match(html, /if\(active==='settings'\)\{if\(AUTH_MODE==='server'\)centralSettingsPage/);
+});
