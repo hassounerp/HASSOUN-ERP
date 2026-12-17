@@ -24,7 +24,7 @@ test('new release does not expose the legacy local user store as a company login
 test('central permission matrix is stored on the server and drives central UI access', () => {
   assert.match(html, /function centralPermissionModal\(id\)/);
   assert.match(html, /centralRequest\('\/api\/v1\/users\/'\+encodeURIComponent\(id\),'PATCH',\{permissions:next\}\)/);
-  assert.match(html, /const p=user\.permissions&&user\.permissions\[id\]/);
+  assert.match(html, /const p=user\.permissions&&user\.permissions\[collection\]/);
   assert.match(html, /centralPermissionModal\(/);
 });
 
