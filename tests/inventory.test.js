@@ -93,7 +93,7 @@ test('deleting a return is rejected when it would make stock negative', async ()
 
 test('reducing an item opening balance cannot overdraw existing stock movements', async () => {
   const { lockAndCheckItemChange } = require('../server/inventory');
-  const client = { query: async sql => sql.includes('SELECT COALESCE(SUM(') ? { rows: [{ available: '2' }] } : { rows: [] } };
+  const client = { query: async sql => sql.includes('SELECT COALESCE(SUM(') ? { rows: [{ available: '-2' }] } : { rows: [] } };
   const result = await lockAndCheckItemChange(client, {
     id: '11111111-1111-4111-8111-111111111111',
     oldData: { name: 'Cement', warehouse: 'Main', openingQty: 10 },
