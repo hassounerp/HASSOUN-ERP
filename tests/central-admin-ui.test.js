@@ -34,3 +34,9 @@ test('central backup and restore UI use protected server endpoints', () => {
   assert.match(html, /file\.size>9\*1024\*1024/);
   assert.match(html, /restore_requires_empty_database/);
 });
+
+test('central audit screen reads the server audit API for administrators', () => {
+  assert.match(html, /async function centralAuditPage\(c\)/);
+  assert.match(html, /centralRequest\('\/api\/v1\/audit','GET'\)/);
+  assert.match(html, /if\(active==='audit'\)\{if\(AUTH_MODE==='server'\)centralAuditPage/);
+});
