@@ -20,7 +20,7 @@ function fakePool(initialUsers = 0) {
     async connect() {
       return {
         async query(sql, params) {
-          state.statements.push(sql.trim().split(/\\s+/).slice(0, 3).join(' '));
+          state.statements.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
           if (sql === 'SELECT count(*)::int AS n FROM hs_users') return { rows: [{ n: state.users }] };
           if (sql.includes('INSERT INTO hs_users')) {
             state.users++;
