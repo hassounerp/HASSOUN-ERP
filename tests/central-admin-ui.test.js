@@ -15,9 +15,10 @@ test('central administrator can open server-backed user management', () => {
   assert.match(html, /\(u\.role==='admin'\|\|u\.can_manage_users===true\)&&act==='r'/);
 });
 
-test('local administrator user management remains local-only', () => {
-  assert.match(html, /else usersPage\(document\.getElementById\('content'\)\)/);
-  assert.match(html, /async function addUser\(\)/);
+test('new release does not expose the legacy local user store as a company login', () => {
+  assert.match(html, /let SERVER_USER=null;let AUTH_MODE='server'/);
+  assert.doesNotMatch(html, /else usersPage\(document\.getElementById\('content'\)\)/);
+  assert.doesNotMatch(html, /521363/);
 });
 
 test('central permission matrix is stored on the server and drives central UI access', () => {
