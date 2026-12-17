@@ -77,6 +77,34 @@ function readCookie(req) {
 }
 app.use((req, _res, next) => { req.cookiesToken = readCookie(req); next(); });
 
+app.get('/api/v1/setup/status', async (_req, res, next) => {
+  try {
+    const q = await pool.query('SELECT EXISTS(SELECT 1 FROM hs_users) AS has_users');
+    res.set('Cache-Control', 'no-store');
+    res.json({ needsInitialAdmin: !q.rows[0].has_users });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/v1/setup/bootstrap', checkOrigin, loginLimiter, async (req, res, next) => {
+  const configuredToken = process.env.HS_BOOTSTRAP_TOKEN || '';
+  const suppliedToken = req.get('x-bootstrap-token') || '';
+  if (configuredToken.length < 32 || suppliedToken.length !== configuredToken.length ||
+      !crypto.timingSafeEqual(Buffer.from(suppliedToken), Buffer.from(configuredToken))) {
+    return fail(res, 404, 'setup_unavailable');
+  }
+  try {
+    const { validateBootstrapInput, createInitialAdmin } = require('./initial-admin');
+    const checked = validateBootstrapInput(req.body && req.body.username, req.body && req.body.password);
+    if (!checked.ok) return fail(res, 400, checked.error);
+    const admin = await createInitialAdmin(pool, checked.username, req.body.password);
+    res.set('Cache-Control', 'no-store');
+    res.status(201).json({ ok: true, user: { id: admin.id, username: admin.username, role: 'admin' } });
+  } catch (e) {
+    if (e.code === 'ADMIN_ALREADY_EXISTS') return fail(res, 409, 'initial_admin_already_exists');
+    next(e);
+  }
+});
+
 app.get('/healthz', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'hassoun-erp-api' }); }
   catch (_) { fail(res, 503, 'database_unavailable'); }
