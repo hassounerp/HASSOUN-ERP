@@ -5,19 +5,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 
-test('fresh local install bootstraps the requested first administrator once', () => {
-  assert.match(html, /users\.length===0/);
-  assert.match(html, /mkUser\('hassan','521363','admin'\)/);
-  assert.match(html, /first\.mustChangePassword=true/);
-  assert.match(html, /if\(u\.mustChangePassword\)/);
-  assert.match(html, /كلمة المرور المؤقتة/);
-  assert.match(html, /np\.length<12/);
+test('new installations default to the shared central company login', () => {
+  assert.match(html, /let SERVER_USER=null;let AUTH_MODE='server';let SES=localStorage\.getItem\('hs_server_username'\)\|\|null/);
+  assert.match(html, /async function enterServer\(user\)/);
+  assert.match(html, /showLogin=async function\(msg\)/);
+  assert.match(html, /دخول إلى حساب الشركة المركزي/);
+  assert.doesNotMatch(html, /mkUser\('hassan','[^']+','admin'\)/);
+  assert.doesNotMatch(html, /521363/);
 });
 
-test('existing local users cannot create a replacement administrator during login', () => {
-  assert.match(html, /if\(!hasActiveLocalAdmin&&users\.length>0\)/);
-  assert.match(html, /لا يوجد مدير نشط لهذا الجهاز/);
-  assert.match(html, /Existing user records are preserved/);
+test('local browser users cannot be mistaken for a central session', () => {
+  assert.match(html, /const me=\(\)=>SERVER_USER\|\|\(AUTH_MODE==='server'\?null:users\.find/);
+  assert.match(html, /AUTH_MODE='server';sessionStorage\.removeItem\('hs_ses'\);showLogin\(msg\)/);
 });
 
 test('only the administrator can grant employee-account creation permission', () => {
