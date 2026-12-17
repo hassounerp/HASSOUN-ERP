@@ -21,8 +21,8 @@ test('company settings reject unexpected keys and overlong or non-string values'
 });
 
 test('central settings UI loads and saves through the server, not local-only storage', () => {
-  assert.match(html, /centralRequest\('\\/api\\/v1\\/settings','PUT',\{settings:s\}\)/);
-  assert.match(html, /centralRequest\('\\/api\\/v1\\/settings','GET'\)/);
+  assert.ok(html.includes("centralRequest('/api/v1/settings','PUT',{settings:s})"));
+  assert.ok(html.includes("centralRequest('/api/v1/settings','GET')"));
   assert.match(html, /async function loadCompanySettings\(\)/);
   assert.match(html, /if\(AUTH_MODE==='server'\)\{if\(!SERVER_USER\|\|SERVER_USER\.role!=='admin'\)/);
 });
