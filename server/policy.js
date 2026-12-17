@@ -8,6 +8,15 @@ const ROLE_WRITE = {
   hr: ['craftsmen','labor','employees','attendance','payroll'],
   viewer: []
 };
+// Default visibility is least-privilege. Custom per-user permissions can grant
+// additional read/write/delete access explicitly from the admin screen.
+const ROLE_READ = {
+  admin: ['*'],
+  accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts','suppliers','items'],
+  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves'],
+  hr: ['craftsmen','labor','employees','attendance','payroll'],
+  viewer: ['*']
+};
 const COLLECTIONS = new Set([
   'clients','projects','projectItems','clientPayments','suppliers','items','purchases','issues',
   'craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments',
@@ -23,16 +32,19 @@ function can(user, collection, action) {
   if (user.role === 'admin') return true;
   if (ADMIN_ONLY.has(collection)) return false;
   const override = user.permissions && user.permissions[collection];
-  // A saved per-user rule is authoritative: omitted flags mean denied, never role fallback.
+  // An explicit per-user rule is authoritative; unspecified flags are denied.
   if (override && typeof override === 'object' && !Array.isArray(override)) {
     if (action === 'r') return !!override.r;
     if (action === 'w') return !!override.w && !!override.r;
     if (action === 'd') return !!override.d && !!override.w && !!override.r;
     return false;
   }
-  if (action === 'r') return true;
+  const reads = ROLE_READ[user.role] || [];
+  const canRead = reads.includes('*') || reads.includes(collection);
+  if (action === 'r') return canRead;
+  if (!canRead) return false;
   const writes = ROLE_WRITE[user.role] || [];
   const canWrite = writes.includes('*') || writes.includes(collection);
   return action === 'w' ? canWrite : action === 'd' ? canWrite : false;
 }
-module.exports = { ADMIN_ONLY, ROLE_WRITE, COLLECTIONS, allowedCollection, can };
+module.exports = { ADMIN_ONLY, ROLE_READ, ROLE_WRITE, COLLECTIONS, allowedCollection, can };
