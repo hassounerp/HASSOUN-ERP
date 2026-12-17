@@ -36,7 +36,7 @@ jobs:
       - run: npm install
       - name: Report dependency audit findings
         run: npm audit --omit=dev --audit-level=high || true
-      - run: node --check main.js && node --check preload.js && node --check server/server.js && node --check server/accounting.js && node --check server/validation.js && node --check server/origin.js && node --check server/backup.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js && node --check scripts/verify-legacy-import.js
+      - run: node --check main.js && node --check preload.js && node --check server/server.js && node --check server/accounting.js && node --check server/validation.js && node --check server/origin.js && node --check server/backup.js && node --check server/inventory.js && node --check server/project-costing.js && node --check server/initial-admin.js && node --check netlify/functions/api.js && node --check server/migrate.js && node --check server/bootstrap-admin.js && node --check server/legacy-import.js && node --check scripts/prepare-legacy-import.js && node --check scripts/verify-legacy-import.js
       - run: npm test
       - run: npm run test:server
       - run: npm run server:migrate
