@@ -7,7 +7,7 @@ const rateLimit = require('express-rate-limit');
 const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
-const { can, allowedCollection } = require('./policy');
+const { can, allowedCollection, ROLE_READ, ROLE_WRITE } = require('./policy');
 const { validPermissions, isUuid, parseLimit, validateCompanySettings } = require('./validation');
 const userManagement = require('./user-management');
 const inventory = require('./inventory');
@@ -455,6 +455,7 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
     if (typeof password !== 'string' || password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
     if (!userManagement.canCreateRole(req.user, role)) return fail(res, 403, 'forbidden_role');
     if (!validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
+    if (!userManagement.permissionsWithinAuthority(req.user, permissions, can, ROLE_READ, ROLE_WRITE)) return fail(res, 403, 'permissions_exceed_manager_scope');
     const salt = crypto.randomBytes(16);
     const hash = await scrypt(password, salt, 64);
     const q = await pool.query(
@@ -472,6 +473,7 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
     const { role, permissions, isActive, canManageUsers } = req.body || {};
     if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
     if (permissions !== undefined && !validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
+    if (permissions !== undefined && !userManagement.permissionsWithinAuthority(req.user, permissions, can, ROLE_READ, ROLE_WRITE)) return fail(res, 403, 'permissions_exceed_manager_scope');
     if (isActive !== undefined && typeof isActive !== 'boolean') return fail(res, 400, 'invalid_active');
     if (canManageUsers !== undefined && typeof canManageUsers !== 'boolean') return fail(res, 400, 'invalid_can_manage_users');
     if (canManageUsers !== undefined && !userManagement.canGrantUserManager(req.user)) return fail(res, 403, 'forbidden');
