@@ -6,7 +6,7 @@ const scrypt = promisify(crypto.scrypt);
 
 function validateBootstrapInput(usernameInput, password) {
   const username = typeof usernameInput === 'string' ? usernameInput.trim() : '';
-  if (!/^[\\p{L}\\p{N}_.-]{3,40}$/u.test(username)) {
+  if (!/^[\p{L}\p{N}_.-]{3,40}$/u.test(username)) {
     return { ok: false, error: 'invalid_username' };
   }
   if (typeof password !== 'string' || password.length < 16 || password.length > 200) {
