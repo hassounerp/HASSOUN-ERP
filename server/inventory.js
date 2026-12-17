@@ -37,12 +37,7 @@ function validateInventoryRecord(collection, record) {
   return { ok: true };
 }
 
-async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
-  if (!['purchases', 'issues'].includes(collection)) return { ok: true };
-  const scope = value => String(value.item || '').trim() + '\\u0000' + String(value.warehouse || '').trim();
-  const scopes = Array.from(new Set([scope(data), ...(oldData ? [scope(oldData)] : [])])).sort();
-  for (const key of scopes) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
-  if (collection !== 'issues' || data.type === 'مرتجع' || data.type === 'تسوية إضافة') return { ok: true };
+async function balanceForScope(client, item, warehouse, excludeId) {
   const result = await client.query(`
     SELECT COALESCE(SUM(
       CASE
@@ -60,14 +55,44 @@ async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
       AND (
         (collection = 'items' AND payload->>'name' = $1 AND COALESCE(NULLIF(payload->>'warehouse',''),'غير محدد') = $2)
         OR (collection = 'purchases' AND payload->>'item' = $1 AND payload->>'warehouse' = $2)
-        OR (collection = 'issues' AND payload->>'item' = $1 AND payload->>'warehouse' = $2 AND ($3::uuid IS NULL OR record_id <> $3::uuid))
+        OR (collection = 'issues' AND payload->>'item' = $1 AND payload->>'warehouse' = $2)
       )
-  `, [data.item, data.warehouse, id || null]);
+      AND ($3::uuid IS NULL OR record_id <> $3::uuid)
+  `, [item, warehouse, excludeId || null]);
   const available = Number(result.rows[0]?.available || 0);
-  if (!Number.isFinite(available) || available < Number(data.qty)) {
-    return { ok: false, status: 409, error: 'insufficient_stock', available: Number.isFinite(available) ? available : 0 };
+  return Number.isFinite(available) ? available : NaN;
+}
+function movementDelta(collection, data) {
+  const qty = Number(data.qty);
+  if (collection === 'purchases') return qty;
+  return ['مرتجع', 'تسوية إضافة'].includes(data.type) ? qty : -qty;
+}
+async function lockScopes(client, values) {
+  const scope = value => String(value.item || '').trim() + '\\u0000' + String(value.warehouse || '').trim();
+  const scopes = Array.from(new Set(values.filter(Boolean).map(scope))).sort();
+  for (const key of scopes) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
+}
+async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
+  if (!['purchases', 'issues'].includes(collection)) return { ok: true };
+  await lockScopes(client, [data, oldData]);
+  const scopes = new Map();
+  if (oldData) scopes.set(String(oldData.item || '').trim() + '\\u0000' + String(oldData.warehouse || '').trim(), oldData);
+  scopes.set(String(data.item || '').trim() + '\\u0000' + String(data.warehouse || '').trim(), data);
+  for (const value of scopes.values()) {
+    const balance = await balanceForScope(client, value.item, value.warehouse, id);
+    const isNewScope = value.item === data.item && value.warehouse === data.warehouse;
+    const after = balance + (isNewScope ? movementDelta(collection, data) : 0);
+    if (!Number.isFinite(after) || after < 0) return { ok: false, status: 409, error: 'insufficient_stock', available: Math.max(0, balance) };
   }
-  return { ok: true, available };
+  return { ok: true };
+}
+async function lockAndCheckDelete(client, { collection, data }) {
+  if (!['purchases', 'issues'].includes(collection)) return { ok: true };
+  await lockScopes(client, [data]);
+  const balance = await balanceForScope(client, data.item, data.warehouse, null);
+  const after = balance - movementDelta(collection, data);
+  if (!Number.isFinite(after) || after < 0) return { ok: false, status: 409, error: 'stock_delete_would_overdraw', available: Math.max(0, balance) };
+  return { ok: true };
 }
 
-module.exports = { validDate, quantity, validateInventoryRecord, lockAndCheckMovement };
+module.exports = { validDate, quantity, validateInventoryRecord, lockAndCheckMovement, lockAndCheckDelete };
