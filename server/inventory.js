@@ -62,7 +62,7 @@ async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
         OR (collection = 'purchases' AND payload->>'item' = $1 AND payload->>'warehouse' = $2)
         OR (collection = 'issues' AND payload->>'item' = $1 AND payload->>'warehouse' = $2 AND ($3::uuid IS NULL OR record_id <> $3::uuid))
       )
-  `
+  `, [data.item, data.warehouse, id || null]);
   const available = Number(result.rows[0]?.available || 0);
   if (!Number.isFinite(available) || available < Number(data.qty)) {
     return { ok: false, status: 409, error: 'insufficient_stock', available: Number.isFinite(available) ? available : 0 };
