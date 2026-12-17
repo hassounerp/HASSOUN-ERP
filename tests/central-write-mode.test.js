@@ -14,7 +14,7 @@ test('central mode enables server-backed record writes and does not force every 
 });
 
 test('central mode still blocks local-only bulk and settings mutations',()=>{
- assert.match(html,/function saveDB\(data\)\{\s*if\(AUTH_MODE==='server'\)/);
+ assert.match(html,/saveDB=function\\(data\\)\\{\\s*if\\(AUTH_MODE==='server'\\)/);
  for(const pattern of [
   /function saveSettings\(\)\{if\(AUTH_MODE==='server'\)/,
   /function restore\(\)\{if\(AUTH_MODE==='server'\)/,
