@@ -1,5 +1,5 @@
 [build]
-  command = "npm install --omit=dev && npm run server:migrate"
+  command = "npm install --omit=dev"
   publish = "app"
 
 [build.environment]
@@ -7,6 +7,18 @@
   NODE_ENV = "production"
   TRUST_PROXY = "true"
   SESSION_HOURS = "10"
+  PG_POOL_MAX = "3"
+
+# Apply schema changes only to the explicitly configured production database.
+[context.production]
+  command = "npm install --omit=dev && npm run server:migrate"
+
+# Preview/branch deploys must never run migrations against the production DB.
+[context.deploy-preview]
+  command = "npm install --omit=dev"
+
+[context.branch-deploy]
+  command = "npm install --omit=dev"
 
 [functions]
   directory = "netlify/functions"
