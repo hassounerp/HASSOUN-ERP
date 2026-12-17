@@ -51,3 +51,11 @@ test('central accounting UI uses PostgreSQL ledger and report APIs', () => {
   assert.match(html, /reports\/income-statement/);
   assert.match(html, /reports\/general-ledger/);
 });
+
+test('central navigation hides unassigned departments and blocks direct navigation', () => {
+  assert.match(html, /function canViewModule\(id\)/);
+  assert.match(html, /button=>\{if\(!canViewModule\(button\.dataset\.id\)\)button\.remove\(\)\}/);
+  assert.match(html, /if\(AUTH_MODE==='server'&&SERVER_USER&&!canViewModule\(id\)\)/);
+  assert.match(html, /const collection=id==='ledger'\?'accounts':id/);
+  assert.match(html, /const identity=await centralRequest\('\/api\/v1\/auth\/me','GET'\)/);
+});
