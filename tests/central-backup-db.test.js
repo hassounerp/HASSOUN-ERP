@@ -51,6 +51,7 @@ test('central restore preserves current admin and restores posted journals into 
           { id: '89', journal_id: '44444444-4444-4444-8444-444444444444', line_no: 2, account_code: '4000', debit: '0.00', credit: '100.00', memo: '' }
         ],
         legacyRecordMap: [],
+        companySettings: [{ settings: { company: 'HASSOUN' }, updated_at: '2026-01-01T00:00:00.000Z' }],
         audit: [{
           id: '1', user_id: '33333333-3333-4333-8333-333333333333',
           action: 'old_action', collection: null, record_id: null, details: { source: 'fixture' },
@@ -65,7 +66,7 @@ test('central restore preserves current admin and restores posted journals into 
 
     const restored = await restoreCentralBackup(client, backup, adminId);
     assert.deepEqual(restored, {
-      records: 1, accounts: 2, periods: 1, journals: 1, journalLines: 2, legacyMaps: 0, auditEntries: 1
+      records: 1, accounts: 2, periods: 1, journals: 1, journalLines: 2, legacyMaps: 0, auditEntries: 1, companySettings: 1
     });
     const savedAdmin = await client.query("SELECT role FROM hs_users WHERE id=$1", [adminId]);
     assert.equal(savedAdmin.rows[0].role, 'admin');
