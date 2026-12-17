@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validPermissions, isUuid, parseLimit } = require('../server/validation');
+const { validPermissions, isUuid, parseLimit, validateCompanySettings } = require('../server/validation');
 
 test('permission overrides accept only known collections and boolean flags', () => {
   assert.equal(validPermissions({ clients: { r: true, w: true, d: true } }), true);
@@ -26,4 +26,15 @@ test('pagination limit is bounded and integer-only', () => {
   assert.equal(parseLimit('1.5'), 200);
   assert.equal(parseLimit('-2'), 200);
   assert.equal(parseLimit('nope'), 200);
+});
+
+test('company settings accept bounded business fields and safe image data URLs', () => {
+  const result = validateCompanySettings({ company: 'HASSOUN', email: 'info@example.com', logo: 'data:image/png;base64,aGVsbG8=' });
+  assert.equal(result.ok, true);
+  assert.equal(result.settings.company, 'HASSOUN');
+  assert.equal(result.settings.logo, 'data:image/png;base64,aGVsbG8=');
+  assert.equal(validateCompanySettings({ email: 'not-an-email' }).ok, false);
+  assert.equal(validateCompanySettings({ company: 'x'.repeat(161) }).ok, false);
+  assert.equal(validateCompanySettings({ logo: 'https://example.com/logo.png' }).ok, false);
+  assert.equal(validateCompanySettings({ unexpected: true }).ok, false);
 });
