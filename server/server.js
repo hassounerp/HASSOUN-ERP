@@ -10,6 +10,8 @@ const { promisify } = require('node:util');
 const { can, allowedCollection } = require('./policy');
 const { validPermissions, isUuid, parseLimit, validateCompanySettings } = require('./validation');
 const userManagement = require('./user-management');
+const inventory = require('./inventory');
+const projectCosting = require('./project-costing');
 const { isAllowedOrigin } = require('./origin');
 
 const scrypt = promisify(crypto.scrypt);
@@ -255,8 +257,19 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     const data = body.data;
     if (!isUuid(String(id || ''))) return fail(res, 400, 'invalid_id');
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'invalid_record');
+    if (['items','purchases','issues'].includes(collection)) {
+      const checkedInventory = inventory.validateInventoryRecord(collection, data);
+      if (!checkedInventory.ok) return fail(res, 400, checkedInventory.error);
+    }
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
+    if (collection === 'items') {
+      const stockCheck = await inventory.lockAndCheckItemChange(client, { data, id, oldData: old.rowCount ? old.rows[0].payload : null });
+      if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
+    } else if (['purchases','issues'].includes(collection)) {
+      const stockCheck = await inventory.lockAndCheckMovement(client, { collection, data, id, oldData: old.rowCount ? old.rows[0].payload : null });
+      if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
+    }
     if (old.rowCount) {
       if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
         const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
@@ -306,6 +319,14 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
     await client.query('BEGIN');
+    if (['items','purchases','issues'].includes(collection)) {
+      const movement = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
+      if (!movement.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'version_conflict_or_missing'); }
+      const stockCheck = collection === 'items'
+        ? await inventory.lockAndCheckItemDelete(client, { data: movement.rows[0].payload })
+        : await inventory.lockAndCheckDelete(client, { collection, data: movement.rows[0].payload });
+      if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res,stockCheck.status || 409,stockCheck.error); }
+    }
     if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
       const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
       const certificate = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
@@ -498,6 +519,23 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
 
 
 /* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
+app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next) => {
+  try {
+    for (const collection of ['projects', 'items', 'purchases', 'issues']) {
+      if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
+    }
+    const q = await pool.query(
+      "SELECT collection,payload FROM hs_records WHERE collection=ANY($1::text[]) AND deleted_at IS NULL",
+      [['items', 'purchases', 'issues']]
+    );
+    const grouped = { items: [], purchases: [], issues: [] };
+    for (const row of q.rows) grouped[row.collection].push(row.payload);
+    const report = projectCosting.computeProjectMaterialCosts(grouped);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ...report, generatedAt: new Date().toISOString() });
+  } catch (error) { next(error); }
+});
+
 const accounting = require('./accounting');
 function canAccount(req, action) { return can(req.user, 'accounts', action); }
 function centsText(cents) { return (Math.floor(cents / 100)).toString() + '.' + String(cents % 100).padStart(2, '0'); }
