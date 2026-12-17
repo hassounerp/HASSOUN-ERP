@@ -40,3 +40,14 @@ test('central audit screen reads the server audit API for administrators', () =>
   assert.match(html, /centralRequest\('\/api\/v1\/audit','GET'\)/);
   assert.match(html, /if\(active==='audit'\)\{if\(AUTH_MODE==='server'\)centralAuditPage/);
 });
+
+test('central accounting UI uses PostgreSQL ledger and report APIs', () => {
+  assert.match(html, /modules\.push\(\{id:'ledger'/);
+  assert.match(html, /async function centralAccountingPage\(c\)/);
+  assert.match(html, /centralRequest\('\/api\/v1\/accounting\/journals','POST'/);
+  assert.match(html, /centralRequest\('\/api\/v1\/accounting\/periods','POST'/);
+  assert.match(html, /reports\/trial-balance/);
+  assert.match(html, /reports\/balance-sheet/);
+  assert.match(html, /reports\/income-statement/);
+  assert.match(html, /reports\/general-ledger/);
+});
