@@ -13,7 +13,8 @@ const TABLES = {
   journals: ['id','journal_no','period_id','journal_date','description','reference','reversal_of','status','total','created_by','created_at','source_module','source_record_id'],
   journalLines: ['id','journal_id','line_no','account_code','debit','credit','memo'],
   legacyRecordMap: ['collection','legacy_id','record_id','imported_by','imported_at'],
-  audit: ['id','user_id','action','collection','record_id','details','created_at']
+  audit: ['id','user_id','action','collection','record_id','details','created_at'],
+  companySettings: ['settings','updated_at']
 };
 
 async function createCentralBackup(client, now = new Date()) {
@@ -25,7 +26,8 @@ async function createCentralBackup(client, now = new Date()) {
     journals: 'SELECT id,journal_no,period_id,journal_date,description,reference,reversal_of,status,total,created_by,created_at,source_module,source_record_id FROM hs_journals ORDER BY journal_no',
     journalLines: 'SELECT id,journal_id,line_no,account_code,debit,credit,memo FROM hs_journal_lines ORDER BY journal_id,line_no',
     legacyRecordMap: 'SELECT collection,legacy_id,record_id,imported_by,imported_at FROM hs_legacy_record_map ORDER BY collection,legacy_id',
-    audit: 'SELECT id,user_id,action,collection,record_id,details,created_at FROM hs_audit ORDER BY id'
+    audit: 'SELECT id,user_id,action,collection,record_id,details,created_at FROM hs_audit ORDER BY id',
+    companySettings: 'SELECT settings,updated_at FROM hs_company_settings WHERE singleton_id=1'
   };
   for (const [name, sql] of Object.entries(queries)) {
     const result = await client.query(sql);
@@ -134,6 +136,11 @@ async function restoreCentralBackup(client, backup, adminUserId) {
     [row.collection,row.legacy_id,row.record_id,adminUserId,row.imported_at]
   );
 
+  for (const row of t.companySettings) await client.query(
+    'INSERT INTO hs_company_settings(singleton_id,settings,updated_by,updated_at) VALUES(1,$1,$2,$3) ON CONFLICT(singleton_id) DO UPDATE SET settings=EXCLUDED.settings,updated_by=EXCLUDED.updated_by,updated_at=EXCLUDED.updated_at',
+    [row.settings,adminUserId,row.updated_at]
+  );
+
   // Audit history is retained, but prior user identities are intentionally
   // collapsed to the current administrator because old users are not imported.
   for (const row of t.audit) await client.query(
@@ -159,7 +166,7 @@ async function restoreCentralBackup(client, backup, adminUserId) {
     'UPDATE hs_accounting_periods SET is_closed=true,closed_by=$2,closed_at=$3 WHERE id=$1',
     [row.id,adminUserId,row.closed_at]
   );
-  return { records: t.records.length, accounts: accounts.length, periods: t.accountingPeriods.length, journals: journals.length, journalLines: t.journalLines.length, legacyMaps: t.legacyRecordMap.length, auditEntries: t.audit.length };
+  return { records: t.records.length, accounts: accounts.length, periods: t.accountingPeriods.length, journals: journals.length, journalLines: t.journalLines.length, legacyMaps: t.legacyRecordMap.length, auditEntries: t.audit.length, companySettings: t.companySettings.length };
 }
 
 module.exports = { FORMAT, VERSION, MAX_ROWS_PER_TABLE, MAX_BACKUP_BYTES, createCentralBackup, verifyCentralBackup, restoreCentralBackup };
