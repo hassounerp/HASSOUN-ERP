@@ -1186,8 +1186,8 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
     const accounts=await client.query('SELECT code FROM hs_accounts WHERE code=ANY($1::text[]) AND is_active=true',[codes]);
     if(accounts.rowCount!==codes.length){await client.query('ROLLBACK');return fail(res,400,'inactive_or_unknown_account')}
     const head=await client.query(
-      'INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by,source_module,source_record_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at,source_module,source_record_id',
-      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id,source?.module||null,source?.recordId||null]
+      'INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at',
+      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id]
     );
     for(let i=0;i<j.lines.length;i++){
       const line=j.lines[i];
