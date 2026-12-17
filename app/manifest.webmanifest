@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "HASSOUN ERP - نظام إدارة الشركات والمقاولات",
+  "short_name": "HASSOUN ERP",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6fa",
+  "theme_color": "#14243a",
+  "icons": [{ "src": "./assets/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }]
+}

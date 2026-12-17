@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: hassoun-erp
+    runtime: node
+    region: frankfurt
+    plan: starter
+    branch: main
+    buildCommand: npm install --omit=dev
+    startCommand: npm run server:migrate && npm run server
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: PGSSL
+        value: disable
+      - key: SESSION_HOURS
+        value: "10"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hassoun-erp-db
+          property: connectionString
+  - type: pserv
+    name: hassoun-erp-db
+    runtime: postgres
+    region: frankfurt
+    plan: basic-256mb
+    databaseName: hassoun_erp
+    user: hassoun_erp

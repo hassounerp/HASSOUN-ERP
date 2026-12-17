@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const path = require('node:path');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { Pool } = require('pg');
@@ -26,7 +27,8 @@ const pool = new Pool({
 });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-if (production && !process.env.APP_ORIGIN) throw new Error('APP_ORIGIN is required in production');
+const appOrigin = process.env.APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || '';
+if (production && !appOrigin) throw new Error('APP_ORIGIN or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
@@ -40,7 +42,7 @@ function fail(res, status, code) { return res.status(status).json({ error: code 
 
 function checkOrigin(req, res, next) {
   const origin = req.get('origin');
-  const expected = process.env.APP_ORIGIN;
+  const expected = appOrigin;
   if (expected && origin !== expected) return fail(res, 403, 'origin_not_allowed');
   if (production && !origin) return fail(res, 403, 'origin_required');
   next();
@@ -1344,6 +1346,15 @@ app.get('/api/v1/audit', currentSession, async (req, res, next) => {
     res.json({ events: q.rows });
   } catch (e) { next(e); }
 });
+
+// Same-origin web/PWA client: browser and API share one HTTPS origin.
+const webRoot = path.join(__dirname, '..', 'app');
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/')) res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'self'; object-src 'none'");
+  next();
+});
+app.use(express.static(webRoot, { index: false, etag: true, maxAge: production ? '1h' : 0 }));
+app.get('/', (_req, res) => res.sendFile(path.join(webRoot, 'index.html')));
 
 app.use((err, _req, res, _next) => {
   const id = crypto.randomUUID();

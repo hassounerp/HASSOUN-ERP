@@ -1,2 +1,2 @@
-HASSOUN ERP v11.0.0
-Treasury and bank accounts: opening balances, account on every cash movement, transfers, account statements, dashboard liquidity
+HASSOUN ERP v11.3.6
+Same-origin HTTPS web/PWA client for Android and desktop browsers; central HttpOnly-cookie session bridge; Render deployment blueprint and automatic migrations.
