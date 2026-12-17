@@ -178,6 +178,11 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     }
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
+    if (['purchases','issues'].includes(collection)) {
+      const oldData = old.rowCount ? old.rows[0].payload : null;
+      const stockCheck = await inventory.lockAndCheckMovement(client, { collection, data, id, oldData });
+      if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 400, stockCheck.error); }
+    }
     if (old.rowCount) {
       const sourceModule = accountingSourceModuleForCollection(collection);
       if (sourceModule) {
