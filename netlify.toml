@@ -15,7 +15,7 @@
 
 # Preview/branch deploys must never run migrations against the production DB.
 [context.deploy-preview]
-  command = "npm install --omit=dev"
+  command = "printf '{\"context\":\"%s\"}' \"$CONTEXT\" > netlify/functions/deploy-context.json && npm install --omit=dev"
 
 [context.branch-deploy]
   command = "npm install --omit=dev"
