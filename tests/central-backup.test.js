@@ -10,7 +10,7 @@ test('central backup exports all business tables without user or session tables 
   assert.equal(backup.format, FORMAT);
   assert.equal(backup.version, VERSION);
   assert.equal(backup.createdAt, '2026-12-17T10:00:00.000Z');
-  assert.deepEqual(Object.keys(backup.tables), ['records','accounts','accountingPeriods','journals','journalLines','legacyRecordMap','audit']);
+  assert.deepEqual(Object.keys(backup.tables), ['records','accounts','accountingPeriods','journals','journalLines','legacyRecordMap','audit','companySettings']);
   assert.equal(calls.length, 7);
   assert(calls.every(sql => !/hs_users|hs_sessions/.test(sql)));
   assert.equal(verifyCentralBackup(backup), true);
