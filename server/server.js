@@ -77,6 +77,28 @@ function readCookie(req) {
 }
 app.use((req, _res, next) => { req.cookiesToken = readCookie(req); next(); });
 
+app.get('/api/v1/admin/backup', currentSession, async (req, res, next) => {
+  if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { createCentralBackup } = require('./backup');
+    const backup = await createCentralBackup(client);
+    await client.query('COMMIT');
+    const date = backup.createdAt.slice(0, 10);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', 'attachment; filename="hassoun-erp-backup-' + date + '.json"');
+    res.json(backup);
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    if (error.code === 'BACKUP_LIMIT') return fail(res, 413, 'backup_table_limit_exceeded');
+    next(error);
+  } finally {
+    if (client) client.release();
+  }
+});
+
 app.get('/healthz', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'hassoun-erp-api' }); }
   catch (_) { fail(res, 503, 'database_unavailable'); }
