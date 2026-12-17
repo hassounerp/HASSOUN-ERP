@@ -864,7 +864,7 @@ function legacyMigrationPanel(){
  c.appendChild(host);
 }
 const _backupPageMigration=backupPage;
-backupPage=function(c){_backupPageMigration(c);legacyMigrationPanel()};
+backupPage=function(c){_backupPageMigration(c);if(AUTH_MODE!=='server')legacyMigrationPanel()};
 async function legacyMigrationLogin(){
  if(!window.hsFS||typeof hsFS.apiLogin!=='function')return legacyMigrationStatus('نقل البيانات متاح من نسخة سطح المكتب فقط.',true);
  const username=document.getElementById('legacyMigrationUsername')?.value||'',password=document.getElementById('legacyMigrationPassword')?.value||'';
