@@ -11,7 +11,7 @@ test('Netlify publishes the app and routes API requests to the serverless functi
   assert.match(config, /publish = "app"/);
   assert.match(config, /npm run server:migrate/);
   assert.match(config, /from = "\/api\/\*"/);
-  assert.match(config, /to = "\/\.netlify\/functions\/api:\/splat"/);
+  assert.ok(config.includes('to = "/.netlify/functions/api/:splat"'));
 });
 
 test('server exports Express for Netlify and still listens when run directly', () => {
