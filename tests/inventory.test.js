@@ -112,3 +112,8 @@ test('deleting an item is rejected when removing opening stock would make balanc
   assert.equal(result.ok, false);
   assert.equal(result.error, 'item_delete_would_overdraw');
 });
+
+test('inventory opening unit cost accepts nonnegative values and rejects invalid values', () => {
+  assert.equal(validateInventoryRecord('items', { name: 'Cement', openingQty: 5, openingCost: 120 }).ok, true);
+  assert.equal(validateInventoryRecord('items', { name: 'Cement', openingQty: 5, openingCost: -1 }).ok, false);
+});
