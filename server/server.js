@@ -10,6 +10,7 @@ const { promisify } = require('node:util');
 const { can, allowedCollection } = require('./policy');
 const { validPermissions, isUuid, parseLimit } = require('./validation');
 const userManagement = require('./user-management');
+const { isAllowedOrigin } = require('./origin');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -42,11 +43,11 @@ function fail(res, status, code) { return res.status(status).json({ error: code 
 
 function checkOrigin(req, res, next) {
   const origin = req.get('origin');
-  if (production && !origin) return fail(res, 403, 'origin_required');
   const requestOrigin = req.protocol + '://' + req.get('host');
-  // Accept the packaged Electron origin and the exact same HTTPS origin used
-  // by the hosted PWA. Never use wildcard or suffix-based origin matching.
-  if (origin && origin !== appOrigin && origin !== requestOrigin) return fail(res, 403, 'origin_not_allowed');
+  // Exact match only: packaged Electron or the same HTTPS origin as the PWA.
+  if (!isAllowedOrigin(origin, requestOrigin, appOrigin, production)) {
+    return fail(res, 403, origin ? 'origin_not_allowed' : 'origin_required');
+  }
   next();
 }
 function cookieOptions() {
