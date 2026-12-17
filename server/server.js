@@ -34,7 +34,8 @@ if (production && !appOrigin) throw new Error('APP_ORIGIN or RENDER_EXTERNAL_URL
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
-app.use(express.json({ limit: '10mb', strict: true }));
+app.use('/api/v1/admin/restore', express.json({ limit: '10mb', strict: true }));
+app.use(express.json({ limit: '1mb', strict: true }));
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const writeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
