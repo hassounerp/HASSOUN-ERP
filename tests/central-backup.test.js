@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createCentralBackup, verifyCentralBackup, FORMAT, VERSION } = require('../server/backup');
+const { createCentralBackup, verifyCentralBackup, FORMAT, VERSION, MAX_ROWS_PER_TABLE } = require('../server/backup');
 
 test('central backup exports all business tables without user or session tables and verifies integrity', async () => {
   const calls = [];
@@ -27,4 +27,13 @@ test('central backup refuses oversized tables', async () => {
 test('central backup rejects malformed envelopes', () => {
   assert.equal(verifyCentralBackup(null), false);
   assert.equal(verifyCentralBackup({ format: FORMAT, version: VERSION }), false);
+});
+
+test('central restore rejects backup tables exceeding the row-count limit', () => {
+  const tables = Object.fromEntries(['records','accounts','accountingPeriods','journals','journalLines','legacyRecordMap','audit','companySettings'].map(name => [name, []]));
+  tables.records = Array.from({ length: MAX_ROWS_PER_TABLE + 1 }, () => ({}));
+  const backup = { format: FORMAT, version: VERSION, createdAt: '2026-12-17T10:00:00.000Z', tables };
+  const crypto = require('node:crypto');
+  backup.integrity = { algorithm: 'sha256', digest: crypto.createHash('sha256').update(JSON.stringify(backup)).digest('hex') };
+  assert.equal(verifyCentralBackup(backup), false);
 });
