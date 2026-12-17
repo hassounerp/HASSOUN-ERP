@@ -11,12 +11,13 @@ test('rejects short, malformed, and oversized bootstrap credentials', () => {
   assert.equal(validateBootstrapInput('owner', 'short').error, 'password_must_be_16_chars');
   assert.equal(validateBootstrapInput('owner', 'x'.repeat(201)).error, 'password_must_be_16_chars');
   assert.equal(validateBootstrapInput(' owner ', 'a-strong-password-2026').username, 'owner');
+  assert.equal(validateBootstrapInput('مدير-الشركة', 'a-strong-password-2026').ok, true);
 });
 function fakePool(initialUsers = 0) {
   const state = { users: initialUsers, audits: [], statements: [] };
   return { state, async connect() { return {
     async query(sql, params) {
-      state.statements.push(sql.trim().split(/\\s+/).slice(0, 3).join(' '));
+      state.statements.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
       if (sql === 'SELECT count(*)::int AS n FROM hs_users') return { rows: [{ n: state.users }] };
       if (sql.includes('INSERT INTO hs_users')) { state.users++; return { rows: [{ id: 'admin-id', username: params[0] }] }; }
       if (sql.includes('INSERT INTO hs_audit')) { state.audits.push(params); return { rows: [] }; }
