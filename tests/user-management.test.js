@@ -25,3 +25,14 @@ test('only the primary administrator can grant user-management delegation', () =
   assert.equal(canGrantUserManager({ role: 'admin' }), true);
   assert.equal(canGrantUserManager({ role: 'hr', can_manage_users: true }), false);
 });
+
+test('delegated managers cannot grant permissions outside their own department', () => {
+  const { permissionsWithinAuthority } = require('../server/user-management');
+  const { can } = require('../server/policy');
+  const { ROLE_READ, ROLE_WRITE } = require('../server/policy');
+  const manager = { id: 'm1', role: 'hr', can_manage_users: true };
+  assert.equal(permissionsWithinAuthority(manager, { attendance: { r: true, w: true } }, can, ROLE_READ, ROLE_WRITE), true);
+  assert.equal(permissionsWithinAuthority(manager, { items: { r: true } }, can, ROLE_READ, ROLE_WRITE), false);
+  assert.equal(permissionsWithinAuthority(manager, { attendance: { r: true }, users: { r: true } }, can, ROLE_READ, ROLE_WRITE), false);
+  assert.equal(permissionsWithinAuthority({ role: 'admin' }, { items: { r: true, w: true } }, can, ROLE_READ, ROLE_WRITE), true);
+});

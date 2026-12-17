@@ -19,3 +19,12 @@ test('local administrator user management remains local-only', () => {
   assert.match(html, /else usersPage\(document\.getElementById\('content'\)\)/);
   assert.match(html, /async function addUser\(\)/);
 });
+
+test('central sessions use shared CRUD instead of a forced read-only mode', () => {
+  assert.match(html, /centralSyncClient\.create\(current\.id,record\)/);
+  assert.match(html, /centralSyncClient\.update\(current\.id,old\._syncId,record\)/);
+  assert.match(html, /centralSyncClient\.remove\(id,row\._syncId\)/);
+  assert.match(html, /centralSyncClient\.snapshot\(\)/);
+  assert.doesNotMatch(html, /if\(AUTH_MODE==='server'&&act&&act!=='r'\)return false/);
+  assert.doesNotMatch(html, /وضع الحساب المركزي — قراءة فقط/);
+});
