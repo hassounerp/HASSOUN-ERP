@@ -690,7 +690,7 @@ const _vch109=voucher;voucher=function(id,i){if(id!=='supplierPayments')return _
 let _pend=null;
 document.getElementById('recordForm').addEventListener('submit',e=>{_pend=null;if(!editing)return;const f=e.target;
  f.querySelectorAll('input[name]').forEach(i=>{if((i.name==='name'||REFMAP[i.name])&&!['number','date','month'].includes(i.type))i.value=i.value.replace(/\s+/g,' ').trim()});
- if(!MASTER[editing.id])return;const inp=f.querySelector('[name=name]');if(!inp)return;const nv=inp.value,list=rows(editing.id),stop=m=>{e.preventDefault();e.stopImmediatePropagation();toast(m)};
+ if(!MASTER[editing.id])return;const inp=f.querySelector('[name=name]');if(!inp)return;const nv=inp.value,list=rows(editing.id),stop=m=>{e.preventDefault();e.stopImmediatePropagation();toast(m)};if(AUTH_MODE==='server'&&editing.i!==null){const oldName=(list[editing.i]||{}).name;if(oldName&&oldName!==nv&&refsTo(editing.id,oldName).length)return stop('تغيير الاسم وتحديث السجلات المرتبطة جماعيًا غير متاح بعد في الحساب المركزي.');}
  if(nz(nv)&&list.some((r,i)=>i!==editing.i&&nz(r.name)===nz(nv)))return stop('هذا الاسم مسجل من قبل — اختر اسماً مختلفاً');
  const cd=editing.id==='projects'&&f.querySelector('[name=code]');if(cd&&cd.value.trim()&&list.some((r,i)=>i!==editing.i&&nz(r.code)===nz(cd.value)))return stop('كود المشروع مسجل من قبل');
  if(editing.i!==null){const old=(list[editing.i]||{}).name;if(old&&old!==nv){const hits=refsTo(editing.id,old);if(hits.length){const mods=[...new Set(hits.map(h=>h[0]))];
