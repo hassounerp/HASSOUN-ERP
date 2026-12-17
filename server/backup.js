@@ -110,13 +110,13 @@ async function restoreCentralBackup(client, backup, adminUserId) {
   );
 
   for (const row of t.records) await client.query(
-    'INSERT INTO hs_records(collection,record_id,payload,version,change_seq,created_by,updated_by,created_at,updated_at,deleted_at) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,$9)',
-    [row.collection,row.record_id,row.payload,row.version,row.change_seq,adminUserId,row.created_at,row.updated_at,row.deleted_at]
+    'INSERT INTO hs_records(collection,record_id,payload,version,created_by,updated_by,created_at,updated_at,deleted_at) VALUES($1,$2,$3,$4,$5,$5,$6,$7,$8)',
+    [row.collection,row.record_id,row.payload,row.version,adminUserId,row.created_at,row.updated_at,row.deleted_at]
   );
 
   for (const row of journals) await client.query(
     'INSERT INTO hs_journals(id,journal_no,period_id,journal_date,description,reference,reversal_of,status,total,created_by,created_at,source_module,source_record_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
-    [row.id,row.journal_no,row.period_id,row.journal_date,row.description,row.reference,row.reversal_of,row.status,row.total,adminUserId,row.created_at,row.source_module,row.source_record_id]
+    [row.id,row.journal_no,row.period_id,row.journal_date,row.description,row.reference,row.reversal_of,'draft',row.total,adminUserId,row.created_at,row.source_module,row.source_record_id]
   );
 
   for (const row of t.journalLines) await client.query(
@@ -140,6 +140,10 @@ async function restoreCentralBackup(client, backup, adminUserId) {
   await client.query("SELECT setval('hs_record_change_seq', GREATEST(COALESCE((SELECT max(change_seq) FROM hs_records), 1), 1), EXISTS(SELECT 1 FROM hs_records))");
   await client.query("SELECT setval(pg_get_serial_sequence('hs_journals','journal_no'), GREATEST(COALESCE((SELECT max(journal_no) FROM hs_journals), 1), 1), EXISTS(SELECT 1 FROM hs_journals))");
   await client.query("SELECT setval(pg_get_serial_sequence('hs_journal_lines','id'), GREATEST(COALESCE((SELECT max(id) FROM hs_journal_lines), 1), 1), EXISTS(SELECT 1 FROM hs_journal_lines))");
+
+  for (const row of journals.filter(journal => journal.status === 'posted')) {
+    await client.query("UPDATE hs_journals SET status='posted' WHERE id=$1", [row.id]);
+  }
 
   // Force deferred balance constraints while periods are still open; the database
   // trigger correctly rejects any posted journal in a closed period.
