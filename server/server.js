@@ -11,6 +11,7 @@ const { can, allowedCollection, ROLE_READ, ROLE_WRITE } = require('./policy');
 const { validPermissions, isUuid, parseLimit } = require('./validation');
 const userManagement = require('./user-management');
 const inventory = require('./inventory');
+const projectCosting = require('./project-costing');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -451,6 +452,24 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
 
 /* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
 const accounting = require('./accounting');
+
+app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next) => {
+  try {
+    for (const collection of ['projects', 'items', 'purchases', 'issues']) {
+      if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
+    }
+    const q = await pool.query(
+      "SELECT collection,payload FROM hs_records WHERE collection=ANY($1::text[]) AND deleted_at IS NULL",
+      [['items', 'purchases', 'issues']]
+    );
+    const grouped = { items: [], purchases: [], issues: [] };
+    for (const row of q.rows) grouped[row.collection].push(row.payload);
+    const report = projectCosting.computeProjectMaterialCosts(grouped);
+    res.set('Cache-Control', 'no-store');
+    res.json({ ...report, generatedAt: new Date().toISOString() });
+  } catch (e) { next(e); }
+});
+
 function canAccount(req, action) { return can(req.user, 'accounts', action); }
 function centsText(cents) { return (Math.floor(cents / 100)).toString() + '.' + String(cents % 100).padStart(2, '0'); }
 
