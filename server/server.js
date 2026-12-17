@@ -131,7 +131,6 @@ function validateCompanySettings(value) {
 
 app.get('/api/v1/settings', currentSession, async (req, res, next) => {
   try {
-    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
     const q = await pool.query('SELECT settings,updated_at FROM hs_company_settings WHERE singleton_id=1');
     res.set('Cache-Control', 'no-store, private');
     res.json({ settings: q.rows[0] ? q.rows[0].settings : {}, updatedAt: q.rows[0] ? q.rows[0].updated_at : null });
