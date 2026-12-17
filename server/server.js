@@ -27,7 +27,7 @@ const pool = new Pool({
 });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const appOrigin = process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || process.env.RENDER_EXTERNAL_URL || '';
+const appOrigin = process.env.APP_ORIGIN || process.env.URL || process.env.DEPLOY_PRIME_URL || process.env.RENDER_EXTERNAL_URL || '';
 if (production && !appOrigin) throw new Error('APP_ORIGIN or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
@@ -86,10 +86,10 @@ app.get('/api/v1/setup/status', async (_req, res, next) => {
 });
 
 app.post('/api/v1/setup/bootstrap', checkOrigin, loginLimiter, async (req, res, next) => {
-  const configuredToken = process.env.HS_BOOTSTRAP_TOKEN || '';
-  const suppliedToken = req.get('x-bootstrap-token') || '';
+  const configuredToken = Buffer.from(process.env.HS_BOOTSTRAP_TOKEN || '', 'utf8');
+  const suppliedToken = Buffer.from(req.get('x-bootstrap-token') || '', 'utf8');
   if (configuredToken.length < 32 || suppliedToken.length !== configuredToken.length ||
-      !crypto.timingSafeEqual(Buffer.from(suppliedToken), Buffer.from(configuredToken))) {
+      !crypto.timingSafeEqual(suppliedToken, configuredToken)) {
     return fail(res, 404, 'setup_unavailable');
   }
   try {
