@@ -22,10 +22,11 @@ services:
         fromDatabase:
           name: hassoun-erp-db
           property: connectionString
-  - type: pserv
-    name: hassoun-erp-db
-    runtime: postgres
+
+databases:
+  - name: hassoun-erp-db
     region: frankfurt
-    plan: basic-256mb
+    plan: 0.1c-256mb
     databaseName: hassoun_erp
     user: hassoun_erp
+    ipAllowList: []
