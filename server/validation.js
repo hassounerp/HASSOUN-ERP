@@ -40,10 +40,10 @@ function validateCompanySettings(value) {
     if (typeof field !== 'string' || field.length > max) return { ok: false, error: 'invalid_company_setting:' + key };
     settings[key] = field.trim();
   }
-  if (settings.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(settings.email)) return { ok: false, error: 'invalid_company_email' };
+  if (settings.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.email)) return { ok: false, error: 'invalid_company_email' };
   const logo = value.logo === undefined || value.logo === null || value.logo === '' ? null : value.logo;
   if (logo !== null && (typeof logo !== 'string' || logo.length > 2 * 1024 * 1024 ||
-      !/^data:image\\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))) {
+      !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))) {
     return { ok: false, error: 'invalid_company_logo' };
   }
   settings.logo = logo;
