@@ -28,6 +28,8 @@
 - `DELETE /api/v1/records/:collection/:id` — حذف منطقي مع `If-Match`
 - `GET/POST /api/v1/users` و`PATCH /api/v1/users/:id` و`POST /api/v1/users/:id/password` — للمدير
 - `GET /api/v1/audit` — للمدير
+- `GET /api/v1/company-settings` — قراءة إعدادات الشركة والشعار للمستخدم المسجل
+- `PUT /api/v1/company-settings` — تعديل الإعدادات للمدير فقط
 - `GET /api/v1/admin/backup` — تصدير نسخة مركزية للمدير فقط
 - `POST /api/v1/admin/restore` — استعادة ذرّية للمدير فقط إلى قاعدة خالية من بيانات التشغيل، مع الاحتفاظ بحساب المدير الحالي
 - `POST /api/v1/migration/preview` — فحص تجريبي لدفعة قبل الاستيراد، يعرض الجديد والموجود مسبقاً والتكرارات والتعارضات دون كتابة.
