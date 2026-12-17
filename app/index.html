@@ -278,7 +278,7 @@ const _render=render;render=function(){const m={profit:profitPage,stock:stockPag
 modules.push({id:'users',name:'المستخدمون والصلاحيات',icon:'♛',special:true},{id:'audit',name:'سجل التدقيق',icon:'☰',special:true});
 const ITER=150000,ADMIN_ONLY=['users','audit','settings','backup'];
 const ROLES={admin:'مدير النظام',accountant:'محاسب',storekeeper:'أمين مخزن',hr:'شؤون عاملين',viewer:'مشاهدة فقط'};
-const WR={accountant:['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','cheques','payroll'],storekeeper:['suppliers','items','purchases','issues','equipment','equipmentMoves'],hr:['craftsmen','labor','employees','attendance','payroll'],viewer:[]};
+const WR={accountant:['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts'],storekeeper:['suppliers','items','purchases','issues','equipment','equipmentMoves'],hr:['craftsmen','labor','employees','attendance','payroll'],viewer:[]};
 const RR={admin:['*'],accountant:['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts','suppliers','items'],storekeeper:['suppliers','items','purchases','issues','equipment','equipmentMoves'],hr:['craftsmen','labor','employees','attendance','payroll'],viewer:['*']};
 const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),unhx=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
 async function pbk(pw,saltHex){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return hx(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unhx(saltHex),iterations:ITER},k,256))}
@@ -495,6 +495,14 @@ can=function(id,act){
   const user=me(); if(!user)return false;
   if(user.role==='admin')return true;
   const a=act||'r';
+  if(SERVER_USER&&user===SERVER_USER){
+    if(ADMIN_ONLY.includes(id))return false;
+    const p=user.permissions&&user.permissions[id];
+    if(p&&typeof p==='object'){if(a==='r')return !!p.r;if(a==='w')return !!p.w&&!!p.r;if(a==='d')return !!p.d&&!!p.w&&!!p.r;return false}
+    const reads=RR[user.role]||[],writes=WR[user.role]||[],canRead=reads.includes('*')||reads.includes(id);
+    if(a==='r')return canRead;
+    return canRead&&(a==='w'||a==='d')&&writes.includes(id);
+  }
   const p=user.perms&&user.perms[id];
   if(!p)return v102DefaultPermission(user,id,a);
   if(a!=='r'&&!p.r)return false;
@@ -971,11 +979,11 @@ async function centralUsersPage(c){
  c.innerHTML='<div class="welcome"><div><h2>مستخدمو الشركة</h2><p>حسابات مركزية تعمل على كل الأجهزة المتصلة بالخادم</p></div><button class="btn" onclick="centralAddUser()">＋ مستخدم جديد</button></div><div class="panel" style="padding:18px">جارٍ تحميل المستخدمين...</div>';
  try{
   const data=await centralRequest('/api/v1/users','GET');
-  const usersList=Array.isArray(data.users)?data.users:[];
+  const usersList=Array.isArray(data.users)?data.users:[];window._centralUsersCache=usersList;
   c.innerHTML='<div class="welcome"><div><h2>مستخدمو الشركة</h2><p>'+usersList.length+' حساب — إدارة مركزية وصلاحيات محفوظة على الخادم</p></div><button class="btn" onclick="centralAddUser()">＋ مستخدم جديد</button></div><div class="panel"><div class="tablewrap"><table><thead><tr><th>اسم المستخدم</th><th>الدور</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>'+usersList.map(u=>{
    const roleNames={admin:'مدير النظام',accountant:'محاسب',storekeeper:'أمين مخزن',hr:'شؤون عاملين',viewer:'مشاهدة فقط'};
    const state=u.is_active?'مفعّل':'موقوف';
-   return '<tr><td>'+esc(u.username)+'</td><td>'+roleNames[u.role]+'</td><td><span class="tag '+(u.is_active?'':'red')+'">'+state+'</span></td><td class="actions"><button class="btn secondary small" onclick="centralToggleUser(\''+esc(u.id)+'\','+(!u.is_active)+')">'+(u.is_active?'إيقاف':'تفعيل')+'</button> <button class="btn secondary small" onclick="centralChangeRole(\''+esc(u.id)+'\',\''+u.role+'\')">تغيير الدور</button> <button class="btn secondary small" onclick="centralResetPassword(\''+esc(u.id)+'\')">إعادة كلمة المرور</button>'+(SERVER_USER.role==='admin'?'<button class="btn secondary small" onclick="centralGrantUserManager(\''+esc(u.id)+'\','+(!u.can_manage_users)+')">'+(u.can_manage_users?'إلغاء تفويض إنشاء المستخدمين':'تفويض إنشاء المستخدمين')+'</button>':'')+'</td></tr>';
+   return '<tr><td>'+esc(u.username)+'</td><td>'+roleNames[u.role]+'</td><td><span class="tag '+(u.is_active?'':'red')+'">'+state+'</span></td><td class="actions"><button class="btn secondary small" onclick="centralToggleUser(\''+esc(u.id)+'\','+(!u.is_active)+')">'+(u.is_active?'إيقاف':'تفعيل')+'</button> <button class="btn secondary small" onclick="centralChangeRole(\''+esc(u.id)+'\',\''+u.role+'\')">تغيير الدور</button>'+(u.role!=='admin'?'<button class="btn secondary small" onclick="centralPermissionModal(\\''+esc(u.id)+'\\')">تخصيص الصلاحيات</button>':'')+' <button class="btn secondary small" onclick="centralResetPassword(\''+esc(u.id)+'\')">إعادة كلمة المرور</button>'+(SERVER_USER.role==='admin'?'<button class="btn secondary small" onclick="centralGrantUserManager(\''+esc(u.id)+'\','+(!u.can_manage_users)+')">'+(u.can_manage_users?'إلغاء تفويض إنشاء المستخدمين':'تفويض إنشاء المستخدمين')+'</button>':'')+'</td></tr>';
   }).join('')+'</tbody></table></div></div><div class="hint" style="margin-top:14px">الحسابات هنا مركزية وليست محفوظة على هذا الكمبيوتر. المستخدم الجديد يحتاج اسم مستخدم وكلمة مرور قوية، وتُطبق صلاحياته من الخادم عند كل طلب.</div>';
  }catch(e){c.innerHTML='<div class="panel" style="padding:20px"><b>تعذر تحميل مستخدمي الشركة.</b><p>'+esc(e.message||'خطأ اتصال')+'</p><button class="btn secondary" onclick="go(\'users\')">إعادة المحاولة</button></div>'}
 }
@@ -1006,6 +1014,29 @@ async function centralGrantUserManager(id,enabled){
  if(!confirm(enabled?'منح هذا المستخدم صلاحية إنشاء حسابات الموظفين؟':'إلغاء صلاحية إنشاء حسابات الموظفين؟'))return;
  try{await centralRequest('/api/v1/users/'+encodeURIComponent(id),'PATCH',{canManageUsers:enabled});toast(enabled?'تم منح صلاحية إنشاء المستخدمين':'تم إلغاء الصلاحية');await centralUsersPage(document.getElementById('content'))}
  catch(e){toast('تعذر تحديث التفويض: '+(e.message||''))}
+}
+function centralPermissionModal(id){
+ const user=(window._centralUsersCache||[]).find(item=>item.id===id);
+ if(!user||user.role==='admin')return toast('لا يمكن تخصيص صلاحيات حساب المدير');
+ const explicit=user.permissions||{},reads=RR[user.role]||[],writes=WR[user.role]||[];
+ const items=CENTRAL_COLLECTIONS.filter(name=>!ADMIN_ONLY.includes(name)).map(name=>{
+  const custom=Object.prototype.hasOwnProperty.call(explicit,name)?explicit[name]:null;
+  const p=custom||{r:reads.includes('*')||reads.includes(name),w:writes.includes(name),d:writes.includes(name)};
+  const label=(modules.find(m=>m.id===name)||{}).name||name;
+  return {name,label,r:!!p.r,w:!!p.w,d:!!p.d};
+ });
+ const layer=document.createElement('div');layer.id='centralPermLayer';
+ layer.style.cssText='position:fixed;inset:0;z-index:10030;background:#071426bb;display:grid;place-items:center;padding:14px;direction:rtl';
+ layer.innerHTML='<section style="background:#fff;color:#172033;width:min(820px,96vw);max-height:88vh;overflow:auto;border-radius:16px;padding:20px"><div style="display:flex;justify-content:space-between;gap:10px"><div><h2 style="margin:0">صلاحيات '+esc(user.username)+'</h2><p style="color:#64748b;font-size:13px">الصلاحيات تحفظ على الخادم وتطبق عند كل طلب من الكمبيوتر والهاتف.</p></div><button class="btn secondary" id="centralPermClose">إغلاق</button></div><div class="tablewrap"><table><thead><tr><th>القسم</th><th>مشاهدة</th><th>إضافة وتعديل</th><th>حذف</th></tr></thead><tbody>'+items.map(item=>'<tr><td>'+esc(item.label)+'</td><td><input type="checkbox" data-cp="'+item.name+'" data-act="r" '+(item.r?'checked':'')+'></td><td><input type="checkbox" data-cp="'+item.name+'" data-act="w" '+(item.w?'checked':'')+'></td><td><input type="checkbox" data-cp="'+item.name+'" data-act="d" '+(item.d?'checked':'')+'></td></tr>').join('')+'</tbody></table></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn secondary" id="centralPermCancel">إلغاء</button><button class="btn" id="centralPermSave">حفظ الصلاحيات</button></div></section>';
+ document.body.appendChild(layer);
+ const close=()=>layer.remove();layer.querySelector('#centralPermClose').onclick=close;layer.querySelector('#centralPermCancel').onclick=close;
+ layer.querySelector('#centralPermSave').onclick=async()=>{
+  const next={};layer.querySelectorAll('[data-cp]').forEach(el=>{const name=el.dataset.cp,action=el.dataset.act;next[name]=next[name]||{r:false,w:false,d:false};next[name][action]=el.checked});
+  Object.values(next).forEach(p=>{if(!p.r){p.w=false;p.d=false}if(p.d)p.w=true});
+  const button=layer.querySelector('#centralPermSave');button.disabled=true;
+  try{await centralRequest('/api/v1/users/'+encodeURIComponent(id),'PATCH',{permissions:next});toast('تم حفظ الصلاحيات على الخادم');close();await centralUsersPage(document.getElementById('content'))}
+  catch(e){button.disabled=false;toast('تعذر حفظ الصلاحيات: '+(e.message||'خطأ'))}
+ };
 }
 async function centralResetPassword(id){
  const password=prompt('كلمة المرور الجديدة (12 حرفاً على الأقل):')||'';if(password.length<12)return toast('كلمة المرور قصيرة');
