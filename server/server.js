@@ -79,7 +79,7 @@ function readCookie(req) {
 }
 app.use((req, _res, next) => { req.cookiesToken = readCookie(req); next(); });
 
-app.get('/api/v1/admin/backup', currentSession, async (req, res, next) => {
+app.get('/api/v1/admin/backup', writeLimiter, currentSession, async (req, res, next) => {
   if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
   let client;
   try {
