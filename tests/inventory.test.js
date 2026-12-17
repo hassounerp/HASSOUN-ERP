@@ -90,3 +90,25 @@ test('deleting a return is rejected when it would make stock negative', async ()
   assert.equal(result.ok, false);
   assert.equal(result.error, 'stock_delete_would_overdraw');
 });
+
+test('reducing an item opening balance cannot overdraw existing stock movements', async () => {
+  const { lockAndCheckItemChange } = require('../server/inventory');
+  const client = { query: async sql => sql.includes('SELECT COALESCE(SUM(') ? { rows: [{ available: '2' }] } : { rows: [] } };
+  const result = await lockAndCheckItemChange(client, {
+    id: '11111111-1111-4111-8111-111111111111',
+    oldData: { name: 'Cement', warehouse: 'Main', openingQty: 10 },
+    data: { name: 'Cement', warehouse: 'Main', openingQty: 1 }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'opening_stock_change_would_overdraw');
+});
+
+test('deleting an item is rejected when removing opening stock would make balance negative', async () => {
+  const { lockAndCheckItemDelete } = require('../server/inventory');
+  const client = { query: async sql => sql.includes('SELECT COALESCE(SUM(') ? { rows: [{ available: '3' }] } : { rows: [] } };
+  const result = await lockAndCheckItemDelete(client, {
+    data: { name: 'Cement', warehouse: 'Main', openingQty: 5 }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'item_delete_would_overdraw');
+});
