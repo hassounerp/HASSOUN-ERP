@@ -237,6 +237,12 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
     await client.query('BEGIN');
+    if (['purchases','issues'].includes(collection)) {
+      const movement = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
+      if (!movement.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'version_conflict_or_missing'); }
+      const stockCheck = await inventory.lockAndCheckDelete(client, { collection, data: movement.rows[0].payload });
+      if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res,stockCheck.status || 409,stockCheck.error); }
+    }
     const sourceModule = accountingSourceModuleForCollection(collection);
     if (sourceModule) {
       const source = await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
