@@ -8,7 +8,7 @@ const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { can, allowedCollection } = require('./policy');
-const { validPermissions, isUuid, parseLimit } = require('./validation');
+const { validPermissions, isUuid, parseLimit, validateCompanySettings } = require('./validation');
 const userManagement = require('./user-management');
 const { isAllowedOrigin } = require('./origin');
 
@@ -79,6 +79,29 @@ function readCookie(req) {
   return '';
 }
 app.use((req, _res, next) => { req.cookiesToken = readCookie(req); next(); });
+
+app.get('/api/v1/company-settings', currentSession, async (req, res, next) => {
+  try {
+    const result = await pool.query('SELECT settings,updated_at FROM hs_company_settings WHERE singleton_id=1');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ settings: result.rows[0]?.settings || {}, updatedAt: result.rows[0]?.updated_at || null });
+  } catch (error) { next(error); }
+});
+
+app.put('/api/v1/company-settings', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+  const checked = validateCompanySettings(req.body);
+  if (!checked.ok) return fail(res, 400, checked.error);
+  try {
+    const result = await pool.query(
+      'INSERT INTO hs_company_settings(singleton_id,settings,updated_by,updated_at) VALUES(1,$1,$2,now()) ON CONFLICT(singleton_id) DO UPDATE SET settings=EXCLUDED.settings,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING settings,updated_at',
+      [checked.settings, req.user.id]
+    );
+    await pool.query("INSERT INTO hs_audit(user_id,action,details) VALUES($1,'company_settings_update',$2)", [req.user.id, { fields: Object.keys(checked.settings).filter(key => key !== 'logo') }]);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ settings: result.rows[0].settings, updatedAt: result.rows[0].updated_at });
+  } catch (error) { next(error); }
+});
 
 app.get('/api/v1/admin/backup', writeLimiter, currentSession, async (req, res, next) => {
   if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
