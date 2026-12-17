@@ -141,6 +141,10 @@ async function restoreCentralBackup(client, backup, adminUserId) {
   await client.query("SELECT setval(pg_get_serial_sequence('hs_journals','journal_no'), GREATEST(COALESCE((SELECT max(journal_no) FROM hs_journals), 1), 1), EXISTS(SELECT 1 FROM hs_journals))");
   await client.query("SELECT setval(pg_get_serial_sequence('hs_journal_lines','id'), GREATEST(COALESCE((SELECT max(id) FROM hs_journal_lines), 1), 1), EXISTS(SELECT 1 FROM hs_journal_lines))");
 
+  // Force deferred balance constraints while periods are still open; the database
+  // trigger correctly rejects any posted journal in a closed period.
+  await client.query('SET CONSTRAINTS ALL IMMEDIATE');
+
   // Re-close periods only after their posted journals and lines are restored.
   for (const row of t.accountingPeriods.filter(period => period.is_closed)) await client.query(
     'UPDATE hs_accounting_periods SET is_closed=true,closed_by=$2,closed_at=$3 WHERE id=$1',
