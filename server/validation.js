@@ -24,4 +24,30 @@ function parseLimit(value, fallback = 200, maximum = 500) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(maximum, parsed) : fallback;
 }
 
-module.exports = { validPermissions, isUuid, parseLimit };
+
+const COMPANY_SETTING_LIMITS = {
+  company: 160, tagline: 250, rep: 120, phone: 50,
+  address: 300, email: 254, tax: 80, commercial: 80
+};
+
+function validateCompanySettings(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, error: 'invalid_company_settings' };
+  const allowed = new Set([...Object.keys(COMPANY_SETTING_LIMITS), 'logo']);
+  if (Object.keys(value).some(key => !allowed.has(key))) return { ok: false, error: 'unknown_company_setting' };
+  const settings = {};
+  for (const [key, max] of Object.entries(COMPANY_SETTING_LIMITS)) {
+    const field = value[key] === undefined || value[key] === null ? '' : value[key];
+    if (typeof field !== 'string' || field.length > max) return { ok: false, error: 'invalid_company_setting:' + key };
+    settings[key] = field.trim();
+  }
+  if (settings.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(settings.email)) return { ok: false, error: 'invalid_company_email' };
+  const logo = value.logo === undefined || value.logo === null || value.logo === '' ? null : value.logo;
+  if (logo !== null && (typeof logo !== 'string' || logo.length > 2 * 1024 * 1024 ||
+      !/^data:image\\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))) {
+    return { ok: false, error: 'invalid_company_logo' };
+  }
+  settings.logo = logo;
+  return { ok: true, settings };
+}
+
+module.exports = { validPermissions, isUuid, parseLimit, validateCompanySettings };
