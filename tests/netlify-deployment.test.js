@@ -9,7 +9,13 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('Netlify publishes the app and routes API requests to the serverless function', () => {
   const config = read('netlify.toml');
   assert.match(config, /publish = "app"/);
-  assert.match(config, /npm run server:migrate/);
+  assert.ok(config.includes('[context.production]'));
+  assert.ok(config.includes('[context.deploy-preview]'));
+  assert.ok(config.includes('command = "npm install --omit=dev"'));
+  assert.ok(config.includes('PG_POOL_MAX = "3"'));
+  assert.ok(config.indexOf('[context.production]') < config.indexOf('[context.deploy-preview]'));
+  assert.ok(config.slice(config.indexOf('[context.deploy-preview]'), config.indexOf('[context.branch-deploy]')).includes('npm install --omit=dev'));
+  assert.ok(!config.slice(config.indexOf('[context.deploy-preview]'), config.indexOf('[functions]')).includes('server:migrate'));
   assert.match(config, /from = "\/api\/\*"/);
   assert.ok(config.includes('to = "/.netlify/functions/api/:splat"'));
 });
