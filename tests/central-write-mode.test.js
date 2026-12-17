@@ -22,6 +22,7 @@ test('central mode still blocks local-only bulk and settings mutations',()=>{
   /function logoReset\(\)\{if\(AUTH_MODE==='server'\)/,
   /function undoLast\(\)\{if\(AUTH_MODE==='server'\)/,
   /function fixRef\(kind,from,to\)\{if\(AUTH_MODE==='server'\)/,
-  /function hCreate\(i\)\{if\(AUTH_MODE==='server'\)/
+  /function hCreate\(i\)\{if\(AUTH_MODE==='server'\)/,
+  /AUTH_MODE==='server'&&editing\.i!==null/
  ]) assert.match(html,pattern);
 });
