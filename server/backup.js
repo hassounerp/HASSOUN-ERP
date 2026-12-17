@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const FORMAT = 'hassoun-erp-central-backup';
 const VERSION = 1;
 const MAX_ROWS_PER_TABLE = 100000;
-const MAX_BACKUP_BYTES = 9 * 1024 * 1024;
+const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
 const TABLES = {
   records: ['collection','record_id','payload','version','change_seq','created_by','updated_by','created_at','updated_at','deleted_at'],
   accounts: ['code','name','account_type','parent_code','is_active','created_by','created_at'],
