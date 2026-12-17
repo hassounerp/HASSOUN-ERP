@@ -37,3 +37,8 @@ test('central restore rejects backup tables exceeding the row-count limit', () =
   backup.integrity = { algorithm: 'sha256', digest: crypto.createHash('sha256').update(JSON.stringify(backup)).digest('hex') };
   assert.equal(verifyCentralBackup(backup), false);
 });
+
+test('central backup size ceiling fits within the Netlify buffered payload limit', () => {
+  const { MAX_BACKUP_BYTES } = require('../server/backup');
+  assert.ok(MAX_BACKUP_BYTES <= 4 * 1024 * 1024);
+});
