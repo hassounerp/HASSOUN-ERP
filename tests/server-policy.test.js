@@ -109,3 +109,10 @@ test('user management API validates delegated permission scope on create and upd
   assert.match(createRoute, /permissionsWithinAuthority\(req\.user, permissions, can, ROLE_READ, ROLE_WRITE\)/);
   assert.match(updateRoute, /permissionsWithinAuthority\(req\.user, permissions, can, ROLE_READ, ROLE_WRITE\)/);
 });
+
+test('health check is reachable through the Netlify /api function prefix', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  assert.match(source, /app\.get\(\['\/healthz', '\/api\/healthz'\], healthHandler\)/);
+});
