@@ -28,16 +28,18 @@ test('server exports Express for Netlify and still listens when run directly', (
   const source = read('server/server.js');
   assert.match(source, /if \(require\.main === module\)/);
   assert.match(source, /module\.exports = app/);
-  assert.match(source, /process\.env\.URL/);
+  assert.match(source, /process\.env\.DEPLOY_PRIME_URL/);
   assert.match(source, /HS_BOOTSTRAP_TOKEN/);
 });
 
-test('Netlify function wraps the same central Express application', () => {
+test('Netlify production API is enabled and previews require explicit staging opt-in', () => {
   const source = read('netlify/functions/api.js');
+  assert.match(source, /deployContext !== 'production'/);
+  assert.match(source, /deployContext === 'deploy-preview'/);
+  assert.match(source, /HS_ENABLE_PREVIEW_API === 'true'/);
+  assert.match(source, /!stagingPreviewEnabled/);
+  assert.match(source, /preview_api_disabled/);
   assert.match(source, /require\('serverless-http'\)/);
   assert.match(source, /require\('\.\.\/\.\.\/server\/server'\)/);
   assert.match(source, /exports\.handler = serverless\(app\)/);
-  assert.match(source, /deploy-context\.json/);
-  assert.match(source, /deployContext !== 'production'/);
-  assert.match(source, /preview_api_disabled/);
 });
