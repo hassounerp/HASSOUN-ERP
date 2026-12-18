@@ -194,10 +194,13 @@ app.post('/api/v1/admin/restore', checkOrigin, writeLimiter, currentSession, asy
   }
 });
 
-app.get('/healthz', async (_req, res) => {
+// Netlify preserves the /api prefix when rewriting to this function.
+ // Keep /healthz for direct Express hosting and expose /api/healthz for Netlify.
+const healthHandler = async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'hassoun-erp-api' }); }
   catch (_) { fail(res, 503, 'database_unavailable'); }
-});
+};
+app.get(['/healthz', '/api/healthz'], healthHandler);
 
 app.post('/api/v1/auth/login', checkOrigin, loginLimiter, async (req, res, next) => {
   try {
