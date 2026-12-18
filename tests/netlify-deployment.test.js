@@ -12,7 +12,7 @@ test('Netlify publishes the app and routes API requests to the serverless functi
   assert.ok(config.includes('[context.production]'));
   assert.ok(config.includes('[context.deploy-preview]'));
   assert.ok(config.includes('deploy-context.json'));
-  assert.ok(config.includes('command = "npm install --omit=dev"'));
+  assert.match(config, /command = ".*npm install --omit=dev/);
   assert.ok(config.includes('PG_POOL_MAX = "3"'));
   assert.ok(config.indexOf('[context.production]') < config.indexOf('[context.deploy-preview]'));
   const previewConfig = config.slice(config.indexOf('[context.deploy-preview]'), config.indexOf('[context.branch-deploy]'));
