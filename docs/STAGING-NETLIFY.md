@@ -8,11 +8,11 @@
 
 من Netlify افتح Site configuration → Environment variables، وأضف القيم التالية مع تحديد **Deploy Previews فقط** في Deploy contexts:
 
-1. `DATABASE_URL`: رابط الاتصال الخاص بمشروع Neon التجريبي `hassoun-erp-staging`، وليس رابط قاعدة Production. انسخه من Neon Console ولا ترسله في GitHub أو المحادثة.
+1. `DATABASE_URL`: يجب أن يكون له متغير منفصل لكل سياق. عدّل المتغير الحالي الذي كان مضبوطاً على All scopes ليكون **Production فقط**، ثم أضف متغيراً آخر بالاسم نفسه `DATABASE_URL` وقيمته رابط مشروع Neon التجريبي `hassoun-erp-staging` مع اختيار **Deploy Previews فقط**. انسخ رابط Staging من Neon Console ولا ترسله في GitHub أو المحادثة. لا تترك رابط Production متاحاً للـ Deploy Previews.
 2. `HS_ENABLE_PREVIEW_API`: القيمة النصية `true`. هذا يسمح بتشغيل API في Deploy Preview فقط؛ Branch Deploy يظل محظوراً.
 3. `HS_BOOTSTRAP_TOKEN`: رمز عشوائي مؤقت قوي لا يقل عن 32 حرفاً، ويستخدم لإنشاء مدير اختبار على قاعدة Staging فقط.
 
-لا تضف هذه القيم إلى Production scope. لا تخلط بين رابط قاعدة Staging ورابط قاعدة Production. لا تستخدم بيانات الشركة الحقيقية في بيئة الاختبار.
+اجعل `HS_ENABLE_PREVIEW_API` و`HS_BOOTSTRAP_TOKEN` في Deploy Previews فقط. لا تضف رابط Staging إلى Production scope، ولا تترك رابط Production متاحاً في Deploy Preview. لا تخلط بين القاعدتين ولا تستخدم بيانات الشركة الحقيقية في بيئة الاختبار.
 
 ## بعد ضبط المتغيرات
 
