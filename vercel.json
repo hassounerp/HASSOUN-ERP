@@ -10,5 +10,11 @@
       "maxDuration": 10,
       "includeFiles": "server/**"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "/api/v1/[...]"
+    }
+  ]
 }
