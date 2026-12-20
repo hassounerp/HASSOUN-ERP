@@ -30,7 +30,12 @@ const pool = new Pool({
 });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const appOrigin = process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || process.env.RENDER_EXTERNAL_URL || '';
+const vercelDeploymentOrigin = process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL.replace(/^https?:\\/\\//i, '') : '';
+// Preview deployments must validate against their own unique Vercel URL,
+// while production continues to use the explicitly configured canonical origin.
+const appOrigin = process.env.VERCEL_ENV === 'preview'
+  ? (vercelDeploymentOrigin || process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || '')
+  : (process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || process.env.RENDER_EXTERNAL_URL || vercelDeploymentOrigin || '');
 if (production && !appOrigin) throw new Error('APP_ORIGIN, DEPLOY_PRIME_URL, URL or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
