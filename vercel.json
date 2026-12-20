@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "outputDirectory": "app",
+  "functions": {
+    "api/[...path].js": {
+      "maxDuration": 10,
+      "includeFiles": "server/**"
+    }
+  }
+}
