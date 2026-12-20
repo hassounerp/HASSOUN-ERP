@@ -6,7 +6,7 @@
       "maxDuration": 10,
       "includeFiles": "server/**"
     },
-    "api/v1/[...path].js": {
+    "api/v1/[...].js": {
       "maxDuration": 10,
       "includeFiles": "server/**"
     }
