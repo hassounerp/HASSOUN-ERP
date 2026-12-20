@@ -30,7 +30,7 @@ const pool = new Pool({
 });
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const vercelDeploymentOrigin = process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL.replace(/^https?:\\/\\//i, '') : '';
+const vercelDeploymentOrigin = process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : '';
 // Preview deployments must validate against their own unique Vercel URL,
 // while production continues to use the explicitly configured canonical origin.
 const appOrigin = process.env.VERCEL_ENV === 'preview'
