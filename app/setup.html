@@ -21,12 +21,12 @@ button:disabled{opacity:.55;cursor:wait}.message{padding:12px;border-radius:10px
 <p>إنشاء حساب المدير الأول. تعمل هذه الصفحة مرة واحدة فقط عندما تكون قاعدة البيانات بلا مستخدمين.</p>
 <div id="status" class="message">جارٍ فحص حالة النظام...</div>
 <form id="setup" class="hidden">
-<label for="token">رمز التهيئة السري</label><input id="token" type="password" autocomplete="off" required minlength="32" placeholder="أدخل الرمز المُعد في Netlify">
+<label for="token">رمز التهيئة السري</label><input id="token" type="password" autocomplete="off" required minlength="32" placeholder="أدخل الرمز المُعد في Vercel">
 <label for="username">اسم مستخدم المدير</label><input id="username" autocomplete="username" required minlength="3" maxlength="40" placeholder="owner">
 <label for="password">كلمة مرور قوية (16 حرفاً على الأقل)</label><input id="password" type="password" autocomplete="new-password" required minlength="16" maxlength="200">
 <button id="submit" type="submit">إنشاء حساب المدير</button>
 </form>
-<p class="hint">بعد إنشاء المدير، احذف HS_BOOTSTRAP_TOKEN من متغيرات Netlify. لا تشارك رمز التهيئة أو كلمة المرور.</p>
+<p class="hint">بعد إنشاء المدير، احذف HS_BOOTSTRAP_TOKEN من Vercel > Settings > Environment Variables ثم أعد النشر. لا تشارك رمز التهيئة أو كلمة المرور.</p>
 </main>
 <script>
 (() => {
