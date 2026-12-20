@@ -57,28 +57,46 @@ function computeProjectMaterialCosts({ items = [], purchases = [], issues = [] }
     const isReturn = event.type === 'مرتجع' || event.type === 'تسوية إضافة';
     const hasProject = String(event.project || '').trim();
     const isProjectIssue = event.type === 'صرف لمشروع' && hasProject;
-    const average = s.unknownQty <= 1e-9 && s.knownQty > 0 ? s.knownValue / s.knownQty : null;
+    const average = s.knownQty > 0 ? s.knownValue / s.knownQty : null;
     if (isReturn) {
       s.qty += qty;
-      if (average === null) s.unknownQty += qty;
-      else { s.knownQty += qty; s.knownValue += qty * average; }
       if (event.type === 'مرتجع' && hasProject) {
         const p = projectFor(event.project);
-        if (average === null) p.unpricedQty += qty;
-        else { const value = qty * average; p.materialCost -= value; p.returnsValue += value; p.pricedQty += qty; }
+        // A return reverses previously issued project quantity: unpriced first,
+        // then priced. It must reduce, not increase, the project's net quantities.
+        const unpricedReturned = Math.min(qty, p.unpricedQty);
+        const pricedReturned = Math.min(Math.max(0, qty - unpricedReturned), p.pricedQty);
+        const unmatchedReturned = Math.max(0, qty - unpricedReturned - pricedReturned);
+        p.unpricedQty = Math.max(0, p.unpricedQty - unpricedReturned) + unmatchedReturned;
+        p.pricedQty = Math.max(0, p.pricedQty - pricedReturned);
+        const value = average === null ? 0 : pricedReturned * average;
+        p.materialCost = Number((p.materialCost - value).toFixed(8));
+        p.returnsValue += value;
+        s.unknownQty += unpricedReturned + unmatchedReturned;
+        if (pricedReturned > 0 && average !== null) {
+          s.knownQty += pricedReturned;
+          s.knownValue += pricedReturned * average;
+        }
+      } else if (average === null || s.unknownQty > 1e-9) {
+        s.unknownQty += qty;
+      } else {
+        s.knownQty += qty;
+        s.knownValue += qty * average;
       }
       continue;
     }
+    // Conservatively consume unpriced opening stock first. Any remaining quantity
+    // is costed using the known stock's moving weighted-average unit cost.
     const unknownConsumed = Math.min(qty, s.unknownQty);
     const knownConsumed = Math.min(Math.max(0, qty - unknownConsumed), s.knownQty);
     if (isProjectIssue) {
       const p = projectFor(event.project);
       p.issueCount += 1;
-      if (average === null) p.unpricedQty += qty;
-      else {
-        const value = qty * average;
+      p.unpricedQty += unknownConsumed;
+      if (average !== null && knownConsumed > 0) {
+        const value = knownConsumed * average;
         p.materialCost += value;
-        p.pricedQty += qty;
+        p.pricedQty += knownConsumed;
       }
     }
     s.unknownQty -= unknownConsumed;

@@ -8,10 +8,11 @@ const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { can, allowedCollection, ROLE_READ, ROLE_WRITE } = require('./policy');
-const { validPermissions, isUuid, parseLimit } = require('./validation');
+const { validPermissions, isUuid, parseLimit, validateCompanySettings } = require('./validation');
 const userManagement = require('./user-management');
 const inventory = require('./inventory');
 const projectCosting = require('./project-costing');
+const { isAllowedOrigin } = require('./origin');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -30,26 +31,27 @@ const pool = new Pool({
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
 const appOrigin = process.env.APP_ORIGIN || process.env.DEPLOY_PRIME_URL || process.env.URL || process.env.RENDER_EXTERNAL_URL || '';
-if (production && !appOrigin) throw new Error('APP_ORIGIN or RENDER_EXTERNAL_URL is required in production');
+if (production && !appOrigin) throw new Error('APP_ORIGIN, DEPLOY_PRIME_URL, URL or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+app.use('/api/v1/company-settings', express.json({ limit: '3mb', strict: true }));
+app.use('/api/v1/admin/restore', express.json({ limit: '5mb', strict: true }));
 app.use(express.json({ limit: '1mb', strict: true }));
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
 const writeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
 
 function fail(res, status, code) { return res.status(status).json({ error: code }); }
-function accountingSourceModuleForCollection(collection) {
-  return ({ clientPayments: 'client_payments', expenses: 'expenses', purchases: 'purchases', supplierPayments: 'supplier_payments', subPayments: 'sub_payments', transfers: 'transfers', cheques: 'cheques' })[collection] || null;
-}
 
 function checkOrigin(req, res, next) {
   const origin = req.get('origin');
-  const expected = appOrigin;
-  if (expected && origin !== expected) return fail(res, 403, 'origin_not_allowed');
-  if (production && !origin) return fail(res, 403, 'origin_required');
+  const requestOrigin = req.protocol + '://' + req.get('host');
+  // Exact match only: packaged Electron or the same HTTPS origin as the PWA.
+  if (!isAllowedOrigin(origin, requestOrigin, appOrigin, production)) {
+    return fail(res, 403, origin ? 'origin_not_allowed' : 'origin_required');
+  }
   next();
 }
 function cookieOptions() {
@@ -81,86 +83,124 @@ function readCookie(req) {
   return '';
 }
 app.use((req, _res, next) => { req.cookiesToken = readCookie(req); next(); });
-
 app.get('/api/v1/setup/status', async (_req, res, next) => {
   try {
     const q = await pool.query('SELECT EXISTS(SELECT 1 FROM hs_users) AS has_users');
-    res.set('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ needsInitialAdmin: !q.rows[0].has_users });
-  } catch (e) { next(e); }
+  } catch (error) { next(error); }
 });
 
 app.post('/api/v1/setup/bootstrap', checkOrigin, loginLimiter, async (req, res, next) => {
   const configuredToken = Buffer.from(process.env.HS_BOOTSTRAP_TOKEN || '', 'utf8');
   const suppliedToken = Buffer.from(req.get('x-bootstrap-token') || '', 'utf8');
   if (configuredToken.length < 32 || suppliedToken.length !== configuredToken.length ||
-      !crypto.timingSafeEqual(suppliedToken, configuredToken)) {
-    return fail(res, 404, 'setup_unavailable');
-  }
+      !crypto.timingSafeEqual(suppliedToken, configuredToken)) return fail(res, 404, 'setup_unavailable');
   try {
     const { validateBootstrapInput, createInitialAdmin } = require('./initial-admin');
     const checked = validateBootstrapInput(req.body && req.body.username, req.body && req.body.password);
     if (!checked.ok) return fail(res, 400, checked.error);
     const admin = await createInitialAdmin(pool, checked.username, req.body.password);
-    res.set('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store');
     res.status(201).json({ ok: true, user: { id: admin.id, username: admin.username, role: 'admin' } });
-  } catch (e) {
-    if (e.code === 'ADMIN_ALREADY_EXISTS') return fail(res, 409, 'initial_admin_already_exists');
-    next(e);
+  } catch (error) {
+    if (error.code === 'ADMIN_ALREADY_EXISTS') return fail(res, 409, 'initial_admin_already_exists');
+    next(error);
   }
 });
 
-app.get('/healthz', async (_req, res) => {
-  try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'hassoun-erp-api' }); }
-  catch (_) { fail(res, 503, 'database_unavailable'); }
-});
-
-const COMPANY_SETTING_LIMITS = Object.freeze({ company: 160, tagline: 240, rep: 160, phone: 40, address: 300, email: 254, tax: 80, commercial: 80 });
-function validateCompanySettings(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const keys = Object.keys(COMPANY_SETTING_LIMITS);
-  if (Object.keys(value).some(key => !keys.includes(key))) return null;
-  const settings = {};
-  for (const key of keys) {
-    const field = value[key] === undefined || value[key] === null ? '' : value[key];
-    if (typeof field !== 'string' || field.length > COMPANY_SETTING_LIMITS[key]) return null;
-    settings[key] = field.trim();
-  }
-  return settings;
-}
-
-app.get('/api/v1/settings', currentSession, async (req, res, next) => {
+app.get('/api/v1/company-settings', currentSession, async (req, res, next) => {
   try {
-    const q = await pool.query('SELECT settings,updated_at FROM hs_company_settings WHERE singleton_id=1');
-    res.set('Cache-Control', 'no-store, private');
-    res.json({ settings: q.rows[0] ? q.rows[0].settings : {}, updatedAt: q.rows[0] ? q.rows[0].updated_at : null });
-  } catch (e) { next(e); }
+    const result = await pool.query('SELECT settings,updated_at FROM hs_company_settings WHERE singleton_id=1');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ settings: result.rows[0]?.settings || {}, updatedAt: result.rows[0]?.updated_at || null });
+  } catch (error) { next(error); }
 });
 
-app.put('/api/v1/settings', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+app.put('/api/v1/company-settings', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
-  const settings = validateCompanySettings(req.body && req.body.settings);
-  if (!settings) return fail(res, 400, 'invalid_company_settings');
-  const client = await pool.connect().catch(next);
-  if (!client) return;
+  const checked = validateCompanySettings(req.body);
+  if (!checked.ok) return fail(res, 400, checked.error);
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
-    const q = await client.query(
+    const result = await client.query(
       'INSERT INTO hs_company_settings(singleton_id,settings,updated_by,updated_at) VALUES(1,$1,$2,now()) ON CONFLICT(singleton_id) DO UPDATE SET settings=EXCLUDED.settings,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING settings,updated_at',
-      [settings, req.user.id]
+      [checked.settings, req.user.id]
     );
+    await client.query("INSERT INTO hs_audit(user_id,action,details) VALUES($1,'company_settings_update',$2)", [req.user.id, { fields: Object.keys(checked.settings).filter(key => key !== 'logo') }]);
+    await client.query('COMMIT');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ settings: result.rows[0].settings, updatedAt: result.rows[0].updated_at });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    next(error);
+  } finally { if (client) client.release(); }
+});
+
+app.get('/api/v1/admin/backup', writeLimiter, currentSession, async (req, res, next) => {
+  if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { createCentralBackup } = require('./backup');
+    const backup = await createCentralBackup(client);
+    await client.query('COMMIT');
+    const date = backup.createdAt.slice(0, 10);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', 'attachment; filename="hassoun-erp-backup-' + date + '.json"');
+    res.json(backup);
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    if (error.code === 'BACKUP_LIMIT') return fail(res, 413, 'backup_table_limit_exceeded');
+    next(error);
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.post('/api/v1/admin/restore', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
+  if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
+  let client;
+  try {
+    const { restoreCentralBackup } = require('./backup');
+    client = await pool.connect();
+    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_central_restore'))");
+    const admin = await client.query("SELECT id FROM hs_users WHERE id=$1 AND role='admin' AND is_active=true FOR UPDATE", [req.user.id]);
+    if (!admin.rowCount) {
+      await client.query('ROLLBACK');
+      return fail(res, 403, 'admin_required');
+    }
+    const restored = await restoreCentralBackup(client, req.body, admin.rows[0].id);
     await client.query(
-      'INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)',
-      [req.user.id, 'company_settings_update', { fields: Object.keys(settings) }]
+      "INSERT INTO hs_audit(user_id,action,details) VALUES($1,'central_backup_restore',$2)",
+      [admin.rows[0].id, restored]
     );
     await client.query('COMMIT');
-    res.set('Cache-Control', 'no-store, private');
-    res.json({ ok: true, settings: q.rows[0].settings, updatedAt: q.rows[0].updated_at });
-  } catch (e) {
-    try { await client.query('ROLLBACK'); } catch (_) {}
-    next(e);
-  } finally { client.release(); }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, restored });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    const known = new Set(['invalid_backup','admin_required','restore_requires_empty_database','backup_duplicate_identity','backup_reference_cycle','backup_reference_missing']);
+    if (known.has(error.message)) return fail(res, 400, error.message);
+    if (error.code === 'BACKUP_LIMIT') return fail(res, 413, 'backup_table_limit_exceeded');
+    if (error.code === '23505' || error.code === '23503' || error.code === '23514' || error.code === '55000') return fail(res, 422, 'backup_data_rejected');
+    next(error);
+  } finally {
+    if (client) client.release();
+  }
 });
+
+// Netlify preserves the /api prefix when rewriting to this function.
+ // Keep /healthz for direct Express hosting and expose /api/healthz for Netlify.
+const healthHandler = async (_req, res) => {
+  try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'hassoun-erp-api' }); }
+  catch (_) { fail(res, 503, 'database_unavailable'); }
+};
+app.get(['/healthz', '/api/healthz'], healthHandler);
 
 app.post('/api/v1/auth/login', checkOrigin, loginLimiter, async (req, res, next) => {
   try {
@@ -227,20 +267,13 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
     if (collection === 'items') {
-      const oldData = old.rowCount ? old.rows[0].payload : null;
-      const stockCheck = await inventory.lockAndCheckItemChange(client, { data, id, oldData });
+      const stockCheck = await inventory.lockAndCheckItemChange(client, { data, id, oldData: old.rowCount ? old.rows[0].payload : null });
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
     } else if (['purchases','issues'].includes(collection)) {
-      const oldData = old.rowCount ? old.rows[0].payload : null;
-      const stockCheck = await inventory.lockAndCheckMovement(client, { collection, data, id, oldData });
-      if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 400, stockCheck.error); }
+      const stockCheck = await inventory.lockAndCheckMovement(client, { collection, data, id, oldData: old.rowCount ? old.rows[0].payload : null });
+      if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
     }
     if (old.rowCount) {
-      const sourceModule = accountingSourceModuleForCollection(collection);
-      if (sourceModule) {
-        const postedSource = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [sourceModule,id]);
-        if (postedSource.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'accounting_source_already_posted_immutable'); }
-      }
       if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
         const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
         const posted = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [moduleName,id]);
@@ -254,7 +287,7 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'version_conflict', currentVersion: old.rows[0].version });
       }
-      const updated = await client.query(`UPDATE hs_records SET payload=$3,version=version+1,updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at`, [collection,id,data,req.user.id]);
+      const updated = await client.query(`UPDATE hs_records SET payload=$3,version=version+1,change_seq=nextval('hs_record_change_seq'),updated_by=$4,updated_at=now(),deleted_at=NULL WHERE collection=$1 AND record_id=$2 RETURNING record_id,payload,version,updated_at,deleted_at`, [collection,id,data,req.user.id]);
       await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'update',collection,id]);
       await client.query('COMMIT');
       return res.json({ record: { id: updated.rows[0].record_id, data: updated.rows[0].payload, version: updated.rows[0].version, updatedAt: updated.rows[0].updated_at, deletedAt: updated.rows[0].deleted_at } });
@@ -297,13 +330,6 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
         : await inventory.lockAndCheckDelete(client, { collection, data: movement.rows[0].payload });
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res,stockCheck.status || 409,stockCheck.error); }
     }
-    const sourceModule = accountingSourceModuleForCollection(collection);
-    if (sourceModule) {
-      const source = await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
-      const postedSource = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [sourceModule,id]);
-      if (postedSource.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'accounting_source_already_posted_immutable'); }
-      if (!source.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'version_conflict_or_missing'); }
-    }
     if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
       const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
       const certificate = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
@@ -311,7 +337,7 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
       if (posted.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'certificate_already_posted_immutable'); }
       if (certificate.rowCount && certificate.rows[0].payload.status === 'معتمد' && req.user.role !== 'admin') { await client.query('ROLLBACK'); return fail(res,403,'certificate_approval_requires_admin'); }
     }
-    const q = await client.query(`UPDATE hs_records SET version=version+1,deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version`, [collection,id,expected,req.user.id]);
+    const q = await client.query(`UPDATE hs_records SET version=version+1,change_seq=nextval('hs_record_change_seq'),deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version`, [collection,id,expected,req.user.id]);
     if (!q.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'version_conflict_or_missing'); }
     await client.query('INSERT INTO hs_audit(user_id,action,collection,record_id) VALUES($1,$2,$3,$4)', [req.user.id,'delete',collection,id]);
     await client.query('COMMIT');
@@ -498,61 +524,9 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
 
 
 /* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
-const accounting = require('./accounting');
-
-app.get('/api/v1/backup/full', currentSession, async (req, res, next) => {
-  let client;
-  try {
-    if (req.user.role !== 'admin') return fail(res, 403, 'forbidden');
-    client = await pool.connect();
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const [records, accounts, periods, journals, lines, audit, settings, migrations] = await Promise.all([
-      client.query('SELECT collection,record_id,payload,version,change_seq,created_by,updated_by,created_at,updated_at,deleted_at FROM hs_records ORDER BY collection,record_id'),
-      client.query('SELECT code,name,account_type,parent_code,is_active,created_by,created_at FROM hs_accounts ORDER BY code'),
-      client.query('SELECT id,name,start_date,end_date,is_closed,closed_by,closed_at,created_by,created_at FROM hs_accounting_periods ORDER BY start_date,id'),
-      client.query('SELECT id,journal_no,period_id,journal_date,description,reference,reversal_of,status,total,created_by,created_at,source_module,source_record_id FROM hs_journals ORDER BY journal_no'),
-      client.query('SELECT id,journal_id,line_no,account_code,debit,credit,memo FROM hs_journal_lines ORDER BY journal_id,line_no'),
-      client.query('SELECT id,user_id,action,collection,record_id,details,created_at FROM hs_audit ORDER BY id'),
-      client.query('SELECT singleton_id,settings,updated_by,updated_at FROM hs_company_settings WHERE singleton_id=1'),
-      client.query('SELECT name,applied_at FROM hs_schema_migrations ORDER BY name')
-    ]);
-    const snapshot = {
-      app: 'HASSOUN ERP',
-      format: 'hassoun-central-business-backup',
-      formatVersion: 1,
-      createdAt: new Date().toISOString(),
-      databaseSnapshot: true,
-      excludedForSecurity: ['password hashes and salts', 'active login sessions'],
-      data: {
-        records: records.rows,
-        accounts: accounts.rows,
-        accountingPeriods: periods.rows,
-        journals: journals.rows,
-        journalLines: lines.rows,
-        audit: audit.rows,
-        companySettings: settings.rows[0] || null,
-        appliedMigrations: migrations.rows
-      }
-    };
-    const body = JSON.stringify(snapshot);
-    if (Buffer.byteLength(body, 'utf8') > 4 * 1024 * 1024) {
-      await client.query('ROLLBACK');
-      client.release(); client = null;
-      return fail(res, 413, 'backup_too_large_use_database_provider_backup');
-    }
-    await client.query('COMMIT');
-    res.set('Cache-Control', 'no-store, private');
-    res.set('Content-Disposition', 'attachment; filename="HASSOUN_ERP_Central_Backup_' + new Date().toISOString().slice(0,10) + '.json"');
-    res.type('application/json').send(body);
-  } catch (e) {
-    if (client) try { await client.query('ROLLBACK'); } catch (_) {}
-    next(e);
-  } finally { if (client) client.release(); }
-});
-
 app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next) => {
   try {
-    for (const collection of ['projects', 'items', 'purchases', 'issues']) {
+    for (const collection of ['projects', 'projectItems', 'items', 'purchases', 'issues', 'labor', 'expenses', 'subcontracts', 'subPayments']) {
       if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
     }
     const q = await pool.query(
@@ -562,11 +536,12 @@ app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next
     const grouped = { items: [], purchases: [], issues: [] };
     for (const row of q.rows) grouped[row.collection].push(row.payload);
     const report = projectCosting.computeProjectMaterialCosts(grouped);
-    res.set('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ ...report, generatedAt: new Date().toISOString() });
-  } catch (e) { next(e); }
+  } catch (error) { next(error); }
 });
 
+const accounting = require('./accounting');
 function canAccount(req, action) { return can(req.user, 'accounts', action); }
 function centsText(cents) { return (Math.floor(cents / 100)).toString() + '.' + String(cents % 100).padStart(2, '0'); }
 
@@ -1264,24 +1239,14 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
   if(!checked.ok)return fail(res,400,checked.error);
   const sourceCheck=accounting.validateJournalSource(req.body);
   if(!sourceCheck.ok)return fail(res,400,sourceCheck.error);
+  // Business-source journals must use their dedicated posting endpoint.
+  // Those handlers lock the source record, validate its authoritative payload,
+  // enforce its department permission and create the journal atomically.
+  if(sourceCheck.source)return fail(res,400,'source_posting_requires_dedicated_endpoint');
   let client;
   try{
     client=await pool.connect();await client.query('BEGIN');
     const j=checked.journal;
-    const source=sourceCheck.source;
-    if(source){
-      const sourceCollection=({
-        client_payments:'clientPayments',
-        supplier_payments:'supplierPayments',
-        sub_payments:'subPayments',
-        expenses:'expenses',
-        purchases:'purchases',
-        transfers:'transfers',
-        cheques:'cheques'
-      })[source.module];
-      const exists=await client.query('SELECT 1 FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR SHARE',[sourceCollection,source.recordId]);
-      if(!exists.rowCount){await client.query('ROLLBACK');return fail(res,404,'journal_source_not_found')}
-    }
     const period=await client.query('SELECT id,is_closed FROM hs_accounting_periods WHERE start_date<=$1 AND end_date>=$1 FOR UPDATE',[j.date]);
     if(!period.rowCount){await client.query('ROLLBACK');return fail(res,409,'accounting_period_missing')}
     if(period.rows[0].is_closed){await client.query('ROLLBACK');return fail(res,409,'accounting_period_closed')}
@@ -1289,8 +1254,8 @@ app.post('/api/v1/accounting/journals', checkOrigin, writeLimiter, currentSessio
     const accounts=await client.query('SELECT code FROM hs_accounts WHERE code=ANY($1::text[]) AND is_active=true',[codes]);
     if(accounts.rowCount!==codes.length){await client.query('ROLLBACK');return fail(res,400,'inactive_or_unknown_account')}
     const head=await client.query(
-      'INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by,source_module,source_record_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at,source_module,source_record_id',
-      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id,source?.module||null,source?.recordId||null]
+      'INSERT INTO hs_journals(period_id,journal_date,description,reference,total,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,journal_no,journal_date,description,reference,total::text,created_at',
+      [period.rows[0].id,j.date,j.description,j.reference,centsText(j.totalCents),req.user.id]
     );
     for(let i=0;i<j.lines.length;i++){
       const line=j.lines[i];
@@ -1475,6 +1440,7 @@ app.use((err, _req, res, _next) => {
   const id = crypto.randomUUID();
   console.error('request failed', id, err && err.message);
   if (res.headersSent) return;
+  if (err && (err.status === 413 || err.type === 'entity.too.large')) return res.status(413).json({ error: 'request_too_large' });
   res.status(500).json({ error: 'internal_error', requestId: id });
 });
 if (require.main === module) {

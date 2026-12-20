@@ -1,28 +1,31 @@
-# Initial administrator and delegated employee accounts
+# حساب المدير المركزي وإدارة الموظفين
 
-## First launch on a clean Windows installation
+## إنشاء المدير الأول
 
-When the local user store is completely empty, HASSOUN ERP creates one local bootstrap administrator:
+1. بعد نشر نسخة Production ونجاح اتصال API بقاعدة Neon، افتح `/setup.html` على نفس نطاق الموقع.
+2. تأكد أن الصفحة تعرض أن النظام جديد ولا يوجد مستخدمون.
+3. في Netlify أضف متغيراً سرياً باسم `HS_BOOTSTRAP_TOKEN` متاحاً لـ Functions فقط، وقيمته عشوائية قوية لا تقل عن 32 حرفاً. لا تضعه في Git أو عنوان URL.
+4. أدخل رمز التهيئة في الصفحة، واختر اسم مستخدم للمدير وكلمة مرور قوية لا تقل عن 16 حرفاً.
+5. بعد نجاح الإنشاء احذف `HS_BOOTSTRAP_TOKEN` من Netlify ثم أعد نشر الموقع. إنشاء المدير محمي بقفل قاعدة البيانات ولا يسمح إلا بمدير أول واحد.
+6. سجّل الدخول من الصفحة الرئيسية بالحساب الذي أنشأته.
 
-- Username: `hassan`
-- Temporary password: `521363`
+لا يوجد في الكود حساب مدير افتراضي أو كلمة مرور ثابتة. لا ترسل كلمة المرور أو رمز التهيئة في المحادثة أو تحفظهما في المستودع. في Deploy Preview يظل API معطلاً افتراضياً؛ لا يُسمح بتشغيله إلا بتفعيل HS_ENABLE_PREVIEW_API صراحةً مع DATABASE_URL لقاعدة Staging منفصلة. لا تنشئ مدير Production على Preview ولا تستخدم قاعدة Production هناك.
 
-The temporary password is never stored as plaintext. The application derives a salted PBKDF2-SHA-256 hash and stores that hash in the local user store.
+## إنشاء الموظفين
 
-**The first successful login is blocked until the administrator chooses a new password of at least 12 characters and confirms it.** Do not continue using the temporary password.
+1. يسجل المدير المركزي الدخول.
+2. يفتح «المستخدمون والصلاحيات».
+3. ينشئ حساب الموظف ويختار الدور المناسب.
+4. يحدد صلاحيات القراءة والإضافة والتعديل والحذف لكل قسم حسب مسؤولية الموظف.
+5. تُحفظ الصلاحيات في PostgreSQL وتُفرض على الخادم، وليس داخل الواجهة فقط.
 
-The bootstrap runs only when the local user list is empty. It does not overwrite existing users or recreate an administrator if users already exist. If an installation already contains user records but no active administrator, the app stops and requires controlled recovery rather than silently creating a new admin.
+## تفويض مدير قسم
 
-## Delegating employee-account creation
+- المدير الأعلى وحده يستطيع منح أو إلغاء صلاحية إدارة المستخدمين.
+- المدير المفوض ينشئ حسابات تشغيلية ضمن حدود التفويض ولا يستطيع إنشاء مدير أعلى.
+- لا يستطيع المدير المفوض منح صلاحيات إدارة المستخدمين لموظف آخر.
+- لا يستطيع المدير المفوض تعديل أو تعطيل حساب المدير الأعلى.
 
-1. Sign in as the top-level administrator.
-2. Open Users and Permissions.
-3. Find the employee who should be allowed to create employee accounts.
-4. Select **Grant permission** in the employee-account creation column.
-5. That delegated manager can create accounts only for the operational roles: accountant, storekeeper, HR, and viewer.
-6. The delegated manager can manage only accounts they created. They cannot create another top-level administrator, grant this permission, or delete administrator accounts.
-7. The top-level administrator can revoke the permission at any time.
+## أجهزة الشركة
 
-## Scope
-
-These accounts are local to the current Windows installation. They do not become shared company/server accounts or synchronize to Android until a central server is deployed, configured, and the central user-management workflow is enabled and tested.
+حسابات الشركة مركزية؛ يستخدم الكمبيوتر والهاتف نفس الخادم وقاعدة البيانات. نسخة Windows تحفظ رمز الجلسة في تخزين نظام التشغيل الآمن، بينما PWA يستخدم جلسة Cookie آمنة من نفس نطاق الخادم. يلزم اختبار تسجيل الدخول والمزامنة على الجهازين قبل إدخال بيانات تشغيل حقيقية.

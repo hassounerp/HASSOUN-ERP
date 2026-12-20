@@ -1,4 +1,4 @@
--- One shared company identity/settings row for Windows and PWA.
+-- One shared company identity/settings row for Windows and the same-origin PWA.
 CREATE TABLE IF NOT EXISTS hs_company_settings (
   singleton_id smallint PRIMARY KEY DEFAULT 1 CHECK (singleton_id = 1),
   settings jsonb NOT NULL DEFAULT '{}'::jsonb,

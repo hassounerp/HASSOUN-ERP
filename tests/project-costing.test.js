@@ -48,3 +48,31 @@ test('known purchases are not presented as fully costed while unknown opening st
   assert.equal(result.projects[0].unpricedQty, 2);
   assert.equal(result.projects[0].complete, false);
 });
+
+test('partially unknown stock reports known and unknown issued quantities separately', () => {
+  const result = computeProjectMaterialCosts({
+    items: [{ name: 'Brick', warehouse: 'Main', openingQty: 5 }],
+    purchases: [{ date: '2026-12-01', item: 'Brick', warehouse: 'Main', qty: 5, price: 20 }],
+    issues: [{ date: '2026-12-02', item: 'Brick', warehouse: 'Main', type: 'صرف لمشروع', project: 'P5', qty: 7 }]
+  });
+  assert.equal(result.projects[0].unpricedQty, 5);
+  assert.equal(result.projects[0].pricedQty, 2);
+  assert.equal(result.projects[0].materialCost, 40);
+  assert.equal(result.projects[0].complete, false);
+});
+
+test('project returns reverse net priced and unpriced quantities', () => {
+  const result = computeProjectMaterialCosts({
+    items: [{ name: 'Brick', warehouse: 'Main', openingQty: 5 }],
+    purchases: [{ date: '2026-12-01', item: 'Brick', warehouse: 'Main', qty: 5, price: 20 }],
+    issues: [
+      { date: '2026-12-02', item: 'Brick', warehouse: 'Main', type: 'صرف لمشروع', project: 'P6', qty: 7 },
+      { date: '2026-12-03', item: 'Brick', warehouse: 'Main', type: 'مرتجع', project: 'P6', qty: 6 }
+    ]
+  });
+  assert.equal(result.projects[0].unpricedQty, 0);
+  assert.equal(result.projects[0].pricedQty, 1);
+  assert.equal(result.projects[0].materialCost, 20);
+  assert.equal(result.projects[0].returnsValue, 20);
+  assert.equal(result.projects[0].complete, true);
+});
