@@ -3,6 +3,13 @@
 const ACCOUNT_TYPES = new Set(['asset', 'liability', 'equity', 'revenue', 'expense']);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+function toQuantity(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(value.trim())) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 && n <= 1e9 ? n : null;
+}
+
 function toCents(value) {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   const raw = String(value).trim();
@@ -170,8 +177,8 @@ function buildTransferJournal(record) {
 function buildPurchaseJournal(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, error: 'invalid_purchase' };
   if (!validDate(record.date)) return { ok: false, error: 'invalid_purchase_date' };
-  const qty = Number(record.qty), priceCents = toCents(record.price);
-  if (!Number.isFinite(qty) || qty <= 0 || qty > 1e9 || priceCents === null || priceCents <= 0) return { ok: false, error: 'invalid_purchase_amount' };
+  const qty = toQuantity(record.qty), priceCents = toCents(record.price);
+  if (qty === null || priceCents === null || priceCents <= 0) return { ok: false, error: 'invalid_purchase_amount' };
   const totalCents = Math.round(qty * priceCents);
   if (!Number.isSafeInteger(totalCents) || totalCents <= 0) return { ok: false, error: 'invalid_purchase_amount' };
   const debitAccountCode = typeof record.purchaseAccount === 'string' ? record.purchaseAccount.trim() : '';
