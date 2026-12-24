@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const {
   SOURCE_MODULE_BY_COLLECTION,
   journalSourceModule,
-  hasPostedSourceJournal
+  hasPostedSourceJournal,
+  isChequeReturnTransition
 } = require('../server/journal-integrity');
 
 test('all journal-backed business collections map to their immutable journal source', () => {
@@ -44,4 +45,12 @@ test('collections without journal sources do not query the database', async () =
 test('a source without a posted journal remains editable', async () => {
   const client = { query: async () => ({ rowCount: 0, rows: [] }) };
   assert.equal(await hasPostedSourceJournal(client, 'expenses', 'record-3'), false);
+});
+
+test('only a date-stamped returned-cheque status transition may follow settlement posting', () => {
+  const previous = { number: 'CH-1', amount: 1000, direction: 'وارد', status: 'تم الصرف', bankAccount: '1010', counterAccount: '1100' };
+  assert.equal(isChequeReturnTransition(previous, { ...previous, status: 'مرتد', returnDate: '2026-12-24' }), true);
+  assert.equal(isChequeReturnTransition(previous, { ...previous, status: 'مرتد', returnDate: '2026-02-30' }), false);
+  assert.equal(isChequeReturnTransition(previous, { ...previous, amount: 900, status: 'مرتد', returnDate: '2026-12-24' }), false);
+  assert.equal(isChequeReturnTransition(previous, { ...previous, status: 'مستحق', returnDate: '2026-12-24' }), false);
 });
