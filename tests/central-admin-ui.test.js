@@ -77,3 +77,12 @@ test('company identity and logo settings are shared through the central server',
   assert.match(html, /loadCentralCompanySettings\(\)/);
   assert.match(html, /if\(active==='settings'\)\{if\(AUTH_MODE==='server'\)centralSettingsPage/);
 });
+
+test('server session recovery never leaves the web content area blank', () => {
+  assert.match(html, /جارٍ الاتصال ببيانات الشركة/);
+  assert.match(html, /startupWatchdog=setTimeout/);
+  assert.match(html, /15000/);
+  assert.match(html, /انتهت مهلة الاتصال ببيانات الشركة/);
+  assert.match(html, /startupExpired/);
+  assert.match(html, /clearTimeout\(startupWatchdog\)/);
+});
