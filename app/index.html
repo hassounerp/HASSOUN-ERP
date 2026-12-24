@@ -1077,7 +1077,7 @@ async function centralSettingsPage(c){
  c.querySelector('#centralCompanySettingsForm').onsubmit=async e=>{e.preventDefault();const form=new FormData(e.target),settings={};for(const key of ['company','tagline','rep','phone','address','email','tax','commercial'])settings[key]=String(form.get(key)||'').trim();settings.logo=centralCompanySettings.logo||null;const selected=file.files[0];if(selected){settings.logo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('تعذر قراءة الصورة'));reader.readAsDataURL(selected)})}const button=e.target.querySelector('[type=submit]');button.disabled=true;try{const result=await centralRequest('/api/v1/company-settings','PUT',settings);centralCompanySettings=result.settings||settings;applyBrand();toast('تم حفظ إعدادات الشركة على الخادم')}catch(error){toast('تعذر حفظ الإعدادات: '+(error.message||'خطأ'))}finally{button.disabled=false}};
 }
 async function centralAccountingPage(c){
- if(AUTH_MODE!=='server'||!can('ledger','r')){c.innerHTML='<div class="panel" style="padding:20px">ليس لديك صلاحية الوصول للمحاسبة.</div>';return}
+ if(AUTH_MODE!=='server'||!can('accounts','r')){c.innerHTML='<div class="panel" style="padding:20px">ليس لديك صلاحية الوصول للمحاسبة.</div>';return}
  let accounts=[],periods=[],journals=[],activeTab='overview';
  const today=new Date().toISOString().slice(0,10);
  const moneyValue=v=>{const s=String(v??'0').trim(),negative=s.startsWith('-'),raw=negative?s.slice(1):s,[whole,fraction='']=raw.split('.');return (negative?'-':'')+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+(fraction+'00').slice(0,2)};
