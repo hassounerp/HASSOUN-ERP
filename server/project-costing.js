@@ -116,6 +116,7 @@ function computeProjectMaterialCosts({ items = [], purchases = [], issues = [] }
     const unknownConsumed = Math.min(qty, s.unknownQty);
     const knownConsumed = Math.min(Math.max(0, qty - unknownConsumed), s.knownQty);
     const shortage = Math.max(0, qty - unknownConsumed - knownConsumed);
+    const knownAverage = s.knownQty > 0 ? s.knownValue / s.knownQty : null;
     if (isProjectIssue) {
       const p = projectFor(projectName);
       const allocation = allocationFor(projectName, event.item, event.warehouse);
@@ -123,9 +124,8 @@ function computeProjectMaterialCosts({ items = [], purchases = [], issues = [] }
       const unpriced = unknownConsumed + shortage;
       p.unpricedQty += unpriced;
       allocation.unpricedQty += unpriced;
-      if (knownConsumed > 0 && s.knownQty > 0) {
-        const average = s.knownValue / s.knownQty;
-        const value = knownConsumed * average;
+      if (knownConsumed > 0 && knownAverage !== null) {
+        const value = knownConsumed * knownAverage;
         p.materialCost += value;
         p.pricedQty += knownConsumed;
         allocation.pricedQty += knownConsumed;
@@ -135,10 +135,8 @@ function computeProjectMaterialCosts({ items = [], purchases = [], issues = [] }
     s.unknownQty -= unknownConsumed;
     s.knownQty -= knownConsumed;
     if (s.knownQty <= 1e-9) s.knownValue = 0;
-    else if (knownConsumed > 0) {
-      const average = (s.knownValue + knownConsumed * (s.knownValue / (s.knownQty + knownConsumed))) / (s.knownQty + knownConsumed);
-      // The exact removed value is based on the pre-issue weighted average.
-      s.knownValue = Math.max(0, s.knownValue - knownConsumed * average);
+    else if (knownConsumed > 0 && knownAverage !== null) {
+      s.knownValue = Math.max(0, s.knownValue - knownConsumed * knownAverage);
     }
     s.qty -= qty;
   }
