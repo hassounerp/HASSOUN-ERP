@@ -180,3 +180,14 @@
 
   return { SyncError, createCentralSync };
 });
+
+
+// Load the upgraded user administration after the main renderer has defined its handlers.
+if (typeof window !== 'undefined' && window.document) {
+  window.addEventListener('DOMContentLoaded', function loadHassounUserAdminPro() {
+    var script = window.document.createElement('script');
+    script.src = 'user-admin-pro.js?v=1';
+    script.defer = true;
+    window.document.head.appendChild(script);
+  }, { once: true });
+}
