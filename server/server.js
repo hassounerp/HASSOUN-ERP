@@ -1444,12 +1444,47 @@ app.get('/api/v1/accounting/reports/general-ledger/:code', currentSession, async
         WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
       `,[code,from,to])
     ]);
+    const limit=parseLimit(req.query.limit,250,1000);
+    const rawOffset=Number(req.query.offset || 0);
+    if(!Number.isSafeInteger(rawOffset)||rawOffset<0||rawOffset>1000000)return fail(res,400,'invalid_ledger_offset');
+    const offset=rawOffset;
+    const [lines, prior, closing, count] = await Promise.all([
+      pool.query(`
+        SELECT j.journal_no,j.journal_date,j.description,j.reference,l.debit::text,l.credit::text,l.memo
+        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
+        ORDER BY j.journal_date,j.journal_no,l.line_no LIMIT $4 OFFSET $5
+      `,[code,from,to,limit,offset]),
+      pool.query(`
+        SELECT COALESCE(SUM(page.debit),0)::numeric(18,2)::text AS debit,
+               COALESCE(SUM(page.credit),0)::numeric(18,2)::text AS credit
+        FROM (
+          SELECT l.debit,l.credit
+          FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+          WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
+          ORDER BY j.journal_date,j.journal_no,l.line_no LIMIT $4
+        ) page
+      `,[code,from,to,offset]),
+      pool.query(`
+        SELECT COALESCE(SUM(l.debit),0)::numeric(18,2)::text AS debit,
+               COALESCE(SUM(l.credit),0)::numeric(18,2)::text AS credit
+        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date<=$2
+      `,[code,to]),
+      pool.query(`
+        SELECT count(*)::int AS total
+        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
+        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
+      `,[code,from,to])
+    ]);
     const openingNet=accounting.toBigCents(opening.rows[0].debit)-accounting.toBigCents(opening.rows[0].credit);
-    let running=openingNet;
+    const priorNet=accounting.toBigCents(prior.rows[0].debit)-accounting.toBigCents(prior.rows[0].credit);
+    let running=openingNet+priorNet;
     const entries=lines.rows.map(line=>{running+=accounting.toBigCents(line.debit)-accounting.toBigCents(line.credit);return {...line,runningBalance:accounting.formatBigCents(running)}});
     const closingNet=accounting.toBigCents(closing.rows[0].debit)-accounting.toBigCents(closing.rows[0].credit);
     const totalEntries=count.rows[0].total;
-    res.json({account:account.rows[0],from,to,openingBalance:accounting.formatBigCents(openingNet),entries,closingBalance:accounting.formatBigCents(closingNet),totalEntries,truncated:totalEntries>lines.rowCount});
+    const hasMore=offset+lines.rowCount<totalEntries;
+    res.json({account:account.rows[0],from,to,openingBalance:accounting.formatBigCents(openingNet),entries,closingBalance:accounting.formatBigCents(closingNet),totalEntries,limit,offset,nextOffset:hasMore?offset+lines.rowCount:null,hasMore,truncated:hasMore});
   } catch(e){next(e)}
 });
 
