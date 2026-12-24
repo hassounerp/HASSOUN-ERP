@@ -5,3 +5,11 @@ test('PWA manifest and mobile entry point are configured',()=>{assert.match(html
 test('browser bridge uses same-origin cookie sessions and disables local-only login',()=>{assert.match(bridge,/credentials:\s*'same-origin'/);assert.match(bridge,/api\/v1\/auth\/login/);assert.match(html,/window\.HassounWebMode===true/);assert.match(html,/let SERVER_USER=null;let AUTH_MODE='server'/);assert.match(html,/showLogin=async function\(msg\)/);assert.doesNotMatch(html,/if\(activeAdmin&&!webOnly\)/);assert.doesNotMatch(html,/else if\(!webOnly\)/);});
 test('service worker never caches API responses or non-GET requests',()=>{assert.match(sw,/request\.method!=='GET'/);assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);assert.match(sw,/STATIC=/);});
 test('web server serves PWA files from the same origin',()=>{const server=fs.readFileSync(path.join(__dirname,'..','server','server.js'),'utf8');assert.match(server,/express\.static\(webRoot/);assert.match(server,/app\.get\('\/'/);assert.match(server,/RENDER_EXTERNAL_URL/);});
+
+test('mobile web layout keeps navigation off-canvas and exposes a menu control',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(html,/class="btn secondary mobilemenu" onclick="toggleSide\(\)"/);
+ assert.match(identity,/@media\s*\(max-width:\s*1100px\)/);
+ assert.match(identity,/\.side\.open\s*\{\s*right:\s*0px?!important/);
+ assert.match(identity,/\.side\s*\{[^}]*right:\s*-290px!important/s);
+});
