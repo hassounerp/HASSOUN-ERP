@@ -452,8 +452,8 @@ app.get('/api/v1/users', currentSession, async (req, res, next) => {
   try {
     if (!userManagement.canManageUsers(req.user)) return fail(res, 403, 'forbidden');
     const q = req.user.role === 'admin'
-      ? await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,created_at FROM hs_users ORDER BY username_norm')
-      : await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,created_at FROM hs_users WHERE created_by=$1 ORDER BY username_norm', [req.user.id]);
+      ? await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile,created_at FROM hs_users ORDER BY username_norm')
+      : await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile,created_at FROM hs_users WHERE created_by=$1 ORDER BY username_norm', [req.user.id]);
     res.json({ users: q.rows });
   } catch (e) { next(e); }
 });
@@ -461,6 +461,17 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
   try {
     if (!userManagement.canManageUsers(req.user)) return fail(res, 403, 'forbidden');
     const { username, password, role, permissions = {} } = req.body || {};
+    const profileInput = req.body && req.body.employeeProfile !== undefined ? req.body.employeeProfile : {};
+    const profileKeys = ['fullName','department','jobTitle','phone','employeeCode'];
+    if (!profileInput || typeof profileInput !== 'object' || Array.isArray(profileInput) || Object.keys(profileInput).some(k => !profileKeys.includes(k))) return fail(res, 400, 'invalid_employee_profile');
+    const employeeProfile = {};
+    const profileLimits = { fullName: 160, department: 100, jobTitle: 120, phone: 30, employeeCode: 40 };
+    for (const [key, max] of Object.entries(profileLimits)) {
+      const value = profileInput[key] === undefined || profileInput[key] === null ? '' : profileInput[key];
+      if (typeof value !== 'string' || value.length > max) return fail(res, 400, 'invalid_employee_profile');
+      employeeProfile[key] = value.trim();
+    }
+    if (employeeProfile.phone && !/^[+0-9()\\-\\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
     if (typeof username !== 'string' || !/^[\p{L}\p{N}_.-]{3,40}$/u.test(username.trim())) return fail(res, 400, 'invalid_username');
     if (typeof password !== 'string' || password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
     if (!userManagement.canCreateRole(req.user, role)) return fail(res, 403, 'forbidden_role');
@@ -469,8 +480,8 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
     const salt = crypto.randomBytes(16);
     const hash = await scrypt(password, salt, 64);
     const q = await pool.query(
-      'INSERT INTO hs_users(username,password_salt,password_hash,role,permissions,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,username,role,permissions,is_active,can_manage_users,created_by',
-      [username.trim(),salt,hash,role,permissions,req.user.id]
+      'INSERT INTO hs_users(username,password_salt,password_hash,role,permissions,created_by,employee_profile) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile',
+      [username.trim(),salt,hash,role,permissions,req.user.id,employeeProfile]
     );
     await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_create',{ username: q.rows[0].username, role, delegated: req.user.role !== 'admin' }]);
     res.status(201).json({ user: q.rows[0] });
