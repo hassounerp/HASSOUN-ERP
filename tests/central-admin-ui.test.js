@@ -5,6 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 
+
+test('web login offers first-admin bootstrap only when the central database is empty', () => {
+  assert.match(html, /api\\/v1\\/setup\\/status/);
+  assert.match(html, /needsInitialAdmin!==true/);
+  assert.match(html, /api\\/v1\\/setup\\/bootstrap/);
+  assert.match(html, /x-bootstrap-token/);
+  assert.match(html, /bootstrapPass/);
+  assert.match(html, /password\\.length<16/);
+});
+
 test('central administrator can open server-backed user management', () => {
   assert.match(html, /if\(active==='users'\)\{/);
   assert.match(html, /if\(AUTH_MODE==='server'\)centralUsersPage/);
