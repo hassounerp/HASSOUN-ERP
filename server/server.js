@@ -39,7 +39,9 @@ const appOrigin = process.env.VERCEL_ENV === 'preview'
 if (production && !appOrigin) throw new Error('APP_ORIGIN, DEPLOY_PRIME_URL, URL or RENDER_EXTERNAL_URL is required in production');
 
 app.disable('x-powered-by');
-if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
+// Vercel terminates TLS and forwards the client address through X-Forwarded-For.
+// Trust exactly the platform's single proxy hop; allow explicit opt-in on other hosts.
+if (process.env.VERCEL === '1' || process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
 app.use('/api/v1/company-settings', express.json({ limit: '3mb', strict: true }));
 app.use('/api/v1/admin/restore', express.json({ limit: '5mb', strict: true }));
