@@ -89,13 +89,20 @@ test('chart account updates validate partial fields without allowing code or typ
   assert.equal(validateAccountUpdate({ name: 'x' }, current).ok, false);
 });
 
-test('journal source identity is optional but must be a supported module and UUID pair', () => {
+test('journal source identity accepts every supported business module and UUID pair', () => {
+  const recordId = '11111111-1111-4111-8111-111111111111';
   assert.deepEqual(validateJournalSource({}), { ok: true, source: null });
-  assert.deepEqual(validateJournalSource({ sourceModule: 'client_payments', sourceRecordId: '11111111-1111-4111-8111-111111111111' }), {
-    ok: true, source: { module: 'client_payments', recordId: '11111111-1111-4111-8111-111111111111' }
-  });
+  for (const sourceModule of [
+    'client_payments', 'expenses', 'purchases', 'supplier_payments',
+    'sub_payments', 'transfers', 'cheques', 'client_certificates',
+    'subcontract_certificates'
+  ]) {
+    assert.deepEqual(validateJournalSource({ sourceModule, sourceRecordId: recordId }), {
+      ok: true, source: { module: sourceModule, recordId }
+    });
+  }
   assert.equal(validateJournalSource({ sourceModule: 'client_payments' }).ok, false);
-  assert.equal(validateJournalSource({ sourceModule: 'users', sourceRecordId: '11111111-1111-4111-8111-111111111111' }).ok, false);
+  assert.equal(validateJournalSource({ sourceModule: 'users', sourceRecordId: recordId }).ok, false);
   assert.equal(validateJournalSource({ sourceModule: 'expenses', sourceRecordId: 'not-a-uuid' }).ok, false);
 });
 
