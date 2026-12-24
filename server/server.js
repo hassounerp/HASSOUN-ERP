@@ -471,7 +471,7 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
       if (typeof value !== 'string' || value.length > max) return fail(res, 400, 'invalid_employee_profile');
       employeeProfile[key] = value.trim();
     }
-    if (employeeProfile.phone && !/^[+0-9()\\-\\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
+    if (employeeProfile.phone && !/^[+0-9()\-\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
     if (typeof username !== 'string' || !/^[\p{L}\p{N}_.-]{3,40}$/u.test(username.trim())) return fail(res, 400, 'invalid_username');
     if (typeof password !== 'string' || password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
     if (!userManagement.canCreateRole(req.user, role)) return fail(res, 403, 'forbidden_role');
@@ -505,7 +505,7 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
         if (typeof value !== 'string' || value.length > max) return fail(res, 400, 'invalid_employee_profile');
         employeeProfile[key] = value.trim();
       }
-      if (employeeProfile.phone && !/^[+0-9()\\-\\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
+      if (employeeProfile.phone && !/^[+0-9()\-\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
     }
     if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
     if (permissions !== undefined && !validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
