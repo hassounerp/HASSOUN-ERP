@@ -70,7 +70,13 @@ test('central navigation hides unassigned departments and blocks direct navigati
   assert.match(html, /const identity=await centralRequest\('\/api\/v1\/auth\/me','GET'\)/);
 });
 
-test('company identity and logo settings are shared through the central server', () => {
+test('central company settings are initialized before brand helpers run', () => {
+  const declaration = html.indexOf('let centralCompanySettings={};');
+  const brandHelper = html.indexOf('const co=()=>');
+  assert.ok(declaration >= 0 && declaration < brandHelper);
+});
+
+testAnchor
   assert.match(html, /async function centralSettingsPage\(c\)/);
   assert.match(html, /centralRequest\('\/api\/v1\/company-settings','GET'\)/);
   assert.match(html, /centralRequest\('\/api\/v1\/company-settings','PUT',settings\)/);
