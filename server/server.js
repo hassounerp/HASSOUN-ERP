@@ -8,7 +8,7 @@ const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { can, allowedCollection, ROLE_READ, ROLE_WRITE } = require('./policy');
-const { validPermissions, isUuid, parseLimit, validateCompanySettings } = require('./validation');
+const { validPermissions, isUuid, parseLimit, validateCompanySettings, validateEmployeeProfile } = require('./validation');
 const userManagement = require('./user-management');
 const inventory = require('./inventory');
 const projectCosting = require('./project-costing');
@@ -462,16 +462,9 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
     if (!userManagement.canManageUsers(req.user)) return fail(res, 403, 'forbidden');
     const { username, password, role, permissions = {} } = req.body || {};
     const profileInput = req.body && req.body.employeeProfile !== undefined ? req.body.employeeProfile : {};
-    const profileKeys = ['fullName','department','jobTitle','phone','employeeCode'];
-    if (!profileInput || typeof profileInput !== 'object' || Array.isArray(profileInput) || Object.keys(profileInput).some(k => !profileKeys.includes(k))) return fail(res, 400, 'invalid_employee_profile');
-    const employeeProfile = {};
-    const profileLimits = { fullName: 160, department: 100, jobTitle: 120, phone: 30, employeeCode: 40 };
-    for (const [key, max] of Object.entries(profileLimits)) {
-      const value = profileInput[key] === undefined || profileInput[key] === null ? '' : profileInput[key];
-      if (typeof value !== 'string' || value.length > max) return fail(res, 400, 'invalid_employee_profile');
-      employeeProfile[key] = value.trim();
-    }
-    if (employeeProfile.phone && !/^[+0-9()\-\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
+    const profileResult = validateEmployeeProfile(profileInput);
+    if (!profileResult.ok) return fail(res, 400, profileResult.error);
+    const employeeProfile = profileResult.profile;
     if (typeof username !== 'string' || !/^[\p{L}\p{N}_.-]{3,40}$/u.test(username.trim())) return fail(res, 400, 'invalid_username');
     if (typeof password !== 'string' || password.length < 12 || password.length > 200) return fail(res, 400, 'password_must_be_12_chars');
     if (!userManagement.canCreateRole(req.user, role)) return fail(res, 403, 'forbidden_role');
@@ -495,17 +488,9 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
     const hasEmployeeProfile = Object.prototype.hasOwnProperty.call(req.body || {}, 'employeeProfile');
     let employeeProfile;
     if (hasEmployeeProfile) {
-      const profileInput = req.body.employeeProfile;
-      const profileKeys = ['fullName','department','jobTitle','phone','employeeCode'];
-      const profileLimits = { fullName: 160, department: 100, jobTitle: 120, phone: 30, employeeCode: 40 };
-      if (!profileInput || typeof profileInput !== 'object' || Array.isArray(profileInput) || Object.keys(profileInput).some(k => !profileKeys.includes(k))) return fail(res, 400, 'invalid_employee_profile');
-      employeeProfile = {};
-      for (const [key, max] of Object.entries(profileLimits)) {
-        const value = profileInput[key] === undefined || profileInput[key] === null ? '' : profileInput[key];
-        if (typeof value !== 'string' || value.length > max) return fail(res, 400, 'invalid_employee_profile');
-        employeeProfile[key] = value.trim();
-      }
-      if (employeeProfile.phone && !/^[+0-9()\-\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
+      const profileResult = validateEmployeeProfile(req.body.employeeProfile);
+      if (!profileResult.ok) return fail(res, 400, profileResult.error);
+      employeeProfile = profileResult.profile;
     }
     if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
     if (permissions !== undefined && !validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
