@@ -25,7 +25,7 @@ test('opening stock without opening cost is flagged, never priced as zero', () =
   assert.equal(result.complete, false);
 });
 
-test('project returns reverse material cost using current moving average', () => {
+test('project returns reverse the original issue cost', () => {
   const result = computeProjectMaterialCosts({
     purchases: [{ date: '2026-12-01', item: 'Steel', warehouse: 'Main', qty: 10, price: 50 }],
     issues: [
@@ -124,4 +124,17 @@ test('project costing rejects boolean and array quantities instead of coercing t
   });
   assert.equal(result.projects[0].unpricedQty, 1);
   assert.equal(result.projects[0].materialCost, 0);
+});
+
+test('unmatched project returns are flagged and never assigned an invented cost', () => {
+  const result = computeProjectMaterialCosts({
+    issues: [
+      { date: '2026-12-02', item: 'Steel', warehouse: 'Main', type: 'مرتجع', project: 'P10', qty: 2 }
+    ]
+  });
+  assert.equal(result.projects[0].materialCost, 0);
+  assert.equal(result.projects[0].unpricedQty, 0);
+  assert.equal(result.projects[0].unmatchedReturnsQty, 2);
+  assert.equal(result.projects[0].complete, false);
+  assert.equal(result.complete, false);
 });
