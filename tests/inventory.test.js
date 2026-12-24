@@ -148,5 +148,6 @@ test('stock balance SQL counts every accepted decimal representation', async () 
     oldData: null
   });
   assert.equal(result.ok, true);
-  assert.match(balanceSql, /\\^\\(\\[0-9\\]\\+\\(\\[\\.\\]\\[0-9\\]\\*\\)\\?\\|\\[\\.\\]\\[0-9\\]\\+\\)\\(\\[eE\\]\\[+-\\]\\?\\[0-9\\]\\+\\)\\?\\$/);
+  assert.ok(balanceSql.includes("~ '^([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?});
+"));
 });
