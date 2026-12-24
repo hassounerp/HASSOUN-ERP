@@ -127,3 +127,26 @@ test('inventory opening unit cost accepts nonnegative values and rejects invalid
   assert.equal(validateInventoryRecord('items', { name: 'Cement', openingQty: 5, openingCost: 120 }).ok, true);
   assert.equal(validateInventoryRecord('items', { name: 'Cement', openingQty: 5, openingCost: -1 }).ok, false);
 });
+
+test('stock balance SQL counts every accepted decimal representation', async () => {
+  for (const value of ['.5', '1.', 1e-7, '2.5e-3']) {
+    assert.notEqual(quantity(value), null, String(value));
+  }
+  let balanceSql = '';
+  const client = { query: async sql => {
+    if (sql.includes('SELECT COALESCE(SUM(')) {
+      balanceSql = sql;
+      return { rows: [{ available: '0.5' }] };
+    }
+    return { rows: [] };
+  } };
+  const { lockAndCheckMovement } = require('../server/inventory');
+  const result = await lockAndCheckMovement(client, {
+    collection: 'issues',
+    data: { item: 'Cement', warehouse: 'Main', type: 'صرف لمشروع', qty: 0.25 },
+    id: null,
+    oldData: null
+  });
+  assert.equal(result.ok, true);
+  assert.match(balanceSql, /\\^\\(\\[0-9\\]\\+\\(\\[\\.\\]\\[0-9\\]\\*\\)\\?\\|\\[\\.\\]\\[0-9\\]\\+\\)\\(\\[eE\\]\\[+-\\]\\?\\[0-9\\]\\+\\)\\?\\$/);
+});
