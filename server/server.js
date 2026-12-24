@@ -3,7 +3,7 @@
 const express = require('express');
 const path = require('node:path');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
