@@ -117,7 +117,8 @@ function validateJournal(input) {
 }
 
 const JOURNAL_SOURCE_MODULES = new Set([
-  'client_payments','expenses','purchases','supplier_payments','sub_payments','transfers','cheques'
+  'client_payments','expenses','purchases','supplier_payments','sub_payments','transfers','cheques',
+  'client_certificates','subcontract_certificates'
 ]);
 function validateJournalSource(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'invalid_journal_source' };
