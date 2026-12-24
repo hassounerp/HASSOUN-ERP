@@ -132,6 +132,7 @@ test('stock balance SQL counts every accepted decimal representation', async () 
   for (const value of ['.5', '1.', 1e-7, 2.5e-3, ' 1.25 ']) {
     assert.notEqual(quantity(value), null, String(value));
   }
+  assert.equal(quantity('2.5e-3'), null);
   let balanceSql = '';
   const client = { query: async sql => {
     if (sql.includes('SELECT COALESCE(SUM(')) {
@@ -148,8 +149,5 @@ test('stock balance SQL counts every accepted decimal representation', async () 
     oldData: null
   });
   assert.equal(result.ok, true);
-  assert.ok(balanceSql.includes("~ '^[[:space:]]*([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?[[:space:]]*"));
-});
-"));
-"));
+  assert.ok(balanceSql.includes("~ '^[[:space:]]*([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?[[:space:]]*$'"));
 });
