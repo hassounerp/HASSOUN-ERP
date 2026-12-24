@@ -599,6 +599,11 @@ app.post('/api/v1/accounting/accounts', checkOrigin, writeLimiter, currentSessio
     const checked = accounting.validateAccount(req.body);
     if (!checked.ok) return fail(res, 400, checked.error);
     const a = checked.account;
+    if (a.parentCode) {
+      const parent = await pool.query('SELECT account_type,is_active FROM hs_accounts WHERE code=$1', [a.parentCode]);
+      if (!parent.rowCount || !parent.rows[0].is_active) return fail(res, 400, 'parent_account_not_found_or_inactive');
+      if (parent.rows[0].account_type !== a.type) return fail(res, 400, 'parent_account_type_mismatch');
+    }
     const q = await pool.query(
       'INSERT INTO hs_accounts(code,name,account_type,parent_code,created_by) VALUES($1,$2,$3,$4,$5) RETURNING code,name,account_type,parent_code,is_active',
       [a.code,a.name,a.type,a.parentCode,req.user.id]
@@ -608,6 +613,7 @@ app.post('/api/v1/accounting/accounts', checkOrigin, writeLimiter, currentSessio
   } catch (e) {
     if (e.code === '23505') return fail(res, 409, 'account_code_exists');
     if (e.code === '23503') return fail(res, 400, 'parent_account_not_found');
+    if (e.code === '23514' && e.constraint === 'hs_accounts_parent_active_type') return fail(res, 400, 'parent_account_type_mismatch_or_inactive');
     next(e);
   }
 });
