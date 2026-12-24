@@ -27,6 +27,31 @@ test('PostgreSQL enforces balanced posting and immutability', async () => {
     );
     assert.ok(nextPeriod.rows[0].id);
 
+    // Account hierarchy invariants are enforced even for direct SQL writes.
+    await client.query("INSERT INTO hs_accounts(code,name,account_type) VALUES('9810','Hierarchy asset parent','asset')");
+    await client.query("INSERT INTO hs_accounts(code,name,account_type,parent_code) VALUES('9811','Hierarchy asset child','asset','9810')");
+    await assert.rejects(
+      client.query("INSERT INTO hs_accounts(code,name,account_type,parent_code) VALUES('9812','Wrong type child','liability','9810')"),
+      error => error.code === '23514' && error.constraint === 'hs_accounts_parent_active_type'
+    );
+    await client.query("INSERT INTO hs_accounts(code,name,account_type,is_active) VALUES('9813','Inactive hierarchy parent','asset',false)");
+    await assert.rejects(
+      client.query("INSERT INTO hs_accounts(code,name,account_type,parent_code) VALUES('9814','Child of inactive parent','asset','9813')"),
+      error => error.code === '23514' && error.constraint === 'hs_accounts_parent_active_type'
+    );
+    await assert.rejects(
+      client.query("UPDATE hs_accounts SET parent_code='9811' WHERE code='9810'"),
+      error => error.code === '23514' && error.constraint === 'hs_accounts_hierarchy_acyclic'
+    );
+    await assert.rejects(
+      client.query("UPDATE hs_accounts SET is_active=false WHERE code='9810'"),
+      error => error.code === '23514' && error.constraint === 'hs_accounts_no_deactivate_parent'
+    );
+    await assert.rejects(
+      client.query("UPDATE hs_accounts SET account_type='liability' WHERE code='9810'"),
+      error => error.code === '23514' && error.constraint === 'hs_accounts_parent_active_type'
+    );
+
     // A business source may create at most one journal, even when retried concurrently/by a client.
     const sourceId = '11111111-1111-4111-8111-111111111111';
     await assert.rejects(
