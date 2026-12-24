@@ -368,7 +368,7 @@ let idle;function bump(){clearTimeout(idle);if(SES)idle=setTimeout(()=>logout('�
 ['click','keydown'].forEach(e=>document.addEventListener(e,bump));
 async function logout(msg){stopCentralRefresh();if(AUTH_MODE==='server'){try{await window.hsFS.apiLogout()}catch(e){}SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username')}SES=null;AUTH_MODE='server';sessionStorage.removeItem('hs_ses');showLogin(msg)}
 async function showLogin(msg){ /* central login UI is installed by the release login layer below */ }
-if(AUTH_MODE==='server'&&SES'){
+if(AUTH_MODE==='server'&&SES){
  document.getElementById('content').innerHTML='<div class="panel" style="margin:24px;padding:24px;text-align:center"><b>جارٍ الاتصال ببيانات الشركة…</b><p class="muted">يرجى الانتظار قليلًا</p></div>';
  let startupExpired=false,startupReady=false;
  const startupWatchdog=setTimeout(()=>{if(startupReady)return;startupExpired=true;SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;SES=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username');showLogin('انتهت مهلة الاتصال ببيانات الشركة. تحقق من الاتصال وسجّل الدخول مرة أخرى.');},15000);
