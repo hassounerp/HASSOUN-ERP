@@ -6,8 +6,8 @@ const { Client } = require('pg');
 const { FORMAT, VERSION, restoreCentralBackup } = require('../server/backup');
 
 test('central restore preserves current admin and restores posted journals into a fresh database', async () => {
-  assert.ok(process.env.DATABASE_URL, 'DATABASE_URL must be configured for the DB integration test');
-  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
+  assert.ok(process.env.TEST_DATABASE_URL, 'TEST_DATABASE_URL must point to a disposable test database; production DATABASE_URL is never used by DB integration tests');
+  const client = new Client({ connectionString: process.env.TEST_DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
   await client.connect();
   let transaction = false;
   try {
