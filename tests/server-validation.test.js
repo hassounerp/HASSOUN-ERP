@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validPermissions, isUuid, parseLimit, validateCompanySettings } = require('../server/validation');
+const { validPermissions, isUuid, parseLimit, validateCompanySettings, validateEmployeeProfile } = require('../server/validation');
 
 test('permission overrides accept only known collections and boolean flags', () => {
   assert.equal(validPermissions({ clients: { r: true, w: true, d: true } }), true);
@@ -37,4 +37,24 @@ test('company settings accept bounded business fields and safe image data URLs',
   assert.equal(validateCompanySettings({ company: 'x'.repeat(161) }).ok, false);
   assert.equal(validateCompanySettings({ logo: 'https://example.com/logo.png' }).ok, false);
   assert.equal(validateCompanySettings({ unexpected: true }).ok, false);
+});
+
+test('employee profile validation accepts bounded Arabic data and normal phone formats', () => {
+  const result = validateEmployeeProfile({ fullName: 'حسن أحمد', department: 'المخازن', jobTitle: 'أمين مخزن', phone: '+20 100-123-4567', employeeCode: 'EMP-001' });
+  assert.equal(result.ok, true);
+  assert.equal(result.profile.fullName, 'حسن أحمد');
+  assert.equal(result.profile.phone, '+20 100-123-4567');
+});
+test('employee profile validation rejects unknown fields, non-text values and invalid phone formats', () => {
+  assert.equal(validateEmployeeProfile({ fullName: 'Hassan', isAdmin: true }).ok, false);
+  assert.equal(validateEmployeeProfile({ fullName: 123 }).ok, false);
+  assert.equal(validateEmployeeProfile({ phone: 'call-me-now' }).error, 'invalid_employee_phone');
+  assert.equal(validateEmployeeProfile({ fullName: 'x'.repeat(161) }).ok, false);
+  assert.equal(validateEmployeeProfile(null).ok, false);
+});
+test('employee profile validation normalizes omitted fields to empty strings', () => {
+  assert.deepEqual(validateEmployeeProfile({ fullName: '  Hassan  ' }), {
+    ok: true,
+    profile: { fullName: 'Hassan', department: '', jobTitle: '', phone: '', employeeCode: '' }
+  });
 });
