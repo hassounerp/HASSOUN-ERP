@@ -7,6 +7,7 @@ DECLARE
   parent_active boolean;
   has_cycle boolean;
   has_active_children boolean;
+  has_children boolean;
 BEGIN
   IF NEW.parent_code IS NOT NULL THEN
     SELECT account_type,is_active INTO parent_type,parent_active
@@ -33,7 +34,15 @@ BEGIN
     END IF;
   END IF;
 
-  IF OLD IS NOT NULL AND OLD.is_active AND NOT NEW.is_active THEN
+  IF TG_OP = 'UPDATE' AND OLD.account_type IS DISTINCT FROM NEW.account_type THEN
+    SELECT EXISTS(SELECT 1 FROM hs_accounts WHERE parent_code=OLD.code) INTO has_children;
+    IF has_children THEN
+      RAISE EXCEPTION 'account_type_has_children'
+        USING ERRCODE='23514', CONSTRAINT='hs_accounts_parent_active_type';
+    END IF;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.is_active AND NOT NEW.is_active THEN
     SELECT EXISTS(SELECT 1 FROM hs_accounts WHERE parent_code=OLD.code AND is_active=true)
       INTO has_active_children;
     IF has_active_children THEN
