@@ -33,7 +33,7 @@ layer.querySelector('#close').onclick=close;layer.querySelector('#cancel').oncli
 layer.addEventListener('click',e=>{if(e.target===layer)close()});
 layer.querySelector('#save').onclick=async()=>{
  const profile=Object.fromEntries(['fullName','department','jobTitle','phone','employeeCode'].map(key=>[key,layer.querySelector('#'+key).value.trim()]));
- if(profile.phone&&!/^[+0-9()\-\\s]{6,30}$/.test(profile.phone)){layer.querySelector('#profileError').innerHTML='<div class="hsua-error">صيغة رقم الهاتف غير صحيحة.</div>';return}
+ if(profile.phone&&!/^[+0-9()\-\s]{6,30}$/.test(profile.phone)){layer.querySelector('#profileError').innerHTML='<div class="hsua-error">صيغة رقم الهاتف غير صحيحة.</div>';return}
  const save=layer.querySelector('#save');save.disabled=true;save.textContent='جارٍ الحفظ...';
  try{await centralRequest('/api/v1/users/'+encodeURIComponent(user.id),'PATCH',{employeeProfile:profile});close();toast('تم تحديث الملف الوظيفي بنجاح');await centralUsersPage(document.getElementById('content'))}
  catch(e){save.disabled=false;save.textContent='حفظ التعديلات';layer.querySelector('#profileError').innerHTML='<div class="hsua-error">تعذر حفظ البيانات: '+esc(e.message||'خطأ')+'</div>'}
