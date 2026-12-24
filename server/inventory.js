@@ -13,6 +13,10 @@ function text(value, max, required = false) {
 }
 function quantity(value, allowZero = false) {
   if (value === '' || value === null || value === undefined) return allowZero ? 0 : null;
+  // Accept only actual finite numbers or plain decimal strings. Number(true),
+  // Number([]), and whitespace-only strings must never become valid stock quantities.
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim())) return null;
   const n = Number(value);
   return Number.isFinite(n) && n <= 1e9 && (allowZero ? n >= 0 : n > 0) ? n : null;
 }
