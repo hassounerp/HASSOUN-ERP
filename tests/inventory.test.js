@@ -129,7 +129,7 @@ test('inventory opening unit cost accepts nonnegative values and rejects invalid
 });
 
 test('stock balance SQL counts every accepted decimal representation', async () => {
-  for (const value of ['.5', '1.', 1e-7, '2.5e-3']) {
+  for (const value of ['.5', '1.', 1e-7, '2.5e-3', ' 1.25 ']) {
     assert.notEqual(quantity(value), null, String(value));
   }
   let balanceSql = '';
