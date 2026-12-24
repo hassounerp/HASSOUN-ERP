@@ -12,6 +12,7 @@ const { validPermissions, isUuid, parseLimit, validateCompanySettings, validateE
 const userManagement = require('./user-management');
 const inventory = require('./inventory');
 const projectCosting = require('./project-costing');
+const { journalSourceModule, hasPostedSourceJournal } = require('./journal-integrity');
 const { isAllowedOrigin } = require('./origin');
 
 const scrypt = promisify(crypto.scrypt);
@@ -281,13 +282,15 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
     }
     if (old.rowCount) {
-      if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
-        const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
-        const posted = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [moduleName,id]);
-        if (posted.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'certificate_already_posted_immutable'); }
-        if ((data.status === 'معتمد' || old.rows[0].payload.status === 'معتمد') && req.user.role !== 'admin') {
-          await client.query('ROLLBACK'); return fail(res,403,'certificate_approval_requires_admin');
-        }
+      if (await hasPostedSourceJournal(client, collection, id)) {
+        await client.query('ROLLBACK');
+        return fail(res,409,collection === 'clientCertificates' || collection === 'subcontractCertificates'
+          ? 'certificate_already_posted_immutable'
+          : 'posted_source_record_immutable');
+      }
+      if ((collection === 'clientCertificates' || collection === 'subcontractCertificates') &&
+          (data.status === 'معتمد' || old.rows[0].payload.status === 'معتمد') && req.user.role !== 'admin') {
+        await client.query('ROLLBACK'); return fail(res,403,'certificate_approval_requires_admin');
       }
       const expected = Number(req.get('if-match'));
       if (!Number.isInteger(expected) || expected !== old.rows[0].version) {
@@ -337,12 +340,22 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
         : await inventory.lockAndCheckDelete(client, { collection, data: movement.rows[0].payload });
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res,stockCheck.status || 409,stockCheck.error); }
     }
-    if (collection === 'clientCertificates' || collection === 'subcontractCertificates') {
-      const moduleName = collection === 'clientCertificates' ? 'client_certificates' : 'subcontract_certificates';
-      const certificate = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
-      const posted = await client.query('SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2', [moduleName,id]);
-      if (posted.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'certificate_already_posted_immutable'); }
-      if (certificate.rowCount && certificate.rows[0].payload.status === 'معتمد' && req.user.role !== 'admin') { await client.query('ROLLBACK'); return fail(res,403,'certificate_approval_requires_admin'); }
+    if (journalSourceModule(collection)) {
+      const sourceRecord = await client.query(
+        'SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE',
+        [collection,id]
+      );
+      if (!sourceRecord.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'version_conflict_or_missing'); }
+      if (await hasPostedSourceJournal(client, collection, id)) {
+        await client.query('ROLLBACK');
+        return fail(res,409,collection === 'clientCertificates' || collection === 'subcontractCertificates'
+          ? 'certificate_already_posted_immutable'
+          : 'posted_source_record_immutable');
+      }
+      if ((collection === 'clientCertificates' || collection === 'subcontractCertificates') &&
+          sourceRecord.rows[0].payload.status === 'معتمد' && req.user.role !== 'admin') {
+        await client.query('ROLLBACK'); return fail(res,403,'certificate_approval_requires_admin');
+      }
     }
     const q = await client.query(`UPDATE hs_records SET version=version+1,change_seq=nextval('hs_record_change_seq'),deleted_at=now(),updated_at=now(),updated_by=$4 WHERE collection=$1 AND record_id=$2 AND version=$3 AND deleted_at IS NULL RETURNING version`, [collection,id,expected,req.user.id]);
     if (!q.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'version_conflict_or_missing'); }
