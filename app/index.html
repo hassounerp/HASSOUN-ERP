@@ -566,15 +566,17 @@ function v102PermissionModal(index){
     u.perms=next;saveUsers();audit('تعديل صلاحيات المستخدم '+u.u);close();render();toast('تم حفظ الصلاحيات');
   };
 }
-const _v102UsersPage=usersPage;
-usersPage=function(c){
-  _v102UsersPage(c);
-  c.querySelectorAll('tbody tr').forEach((tr,i)=>{
-    const u=users[i];if(!u||u.role==='admin')return;
-    const cell=tr.querySelector('td.actions');if(!cell)return;
-    const b=document.createElement('button');b.className='btn secondary small';b.textContent='تخصيص الصلاحيات';b.onclick=()=>v102PermissionModal(i);cell.appendChild(b);
-  });
-};
+if(typeof usersPage==='function'){
+  const _v102UsersPage=usersPage;
+  usersPage=function(c){
+    _v102UsersPage(c);
+    c.querySelectorAll('tbody tr').forEach((tr,i)=>{
+      const u=users[i];if(!u||u.role==='admin')return;
+      const cell=tr.querySelector('td.actions');if(!cell)return;
+      const b=document.createElement('button');b.className='btn secondary small';b.textContent='تخصيص الصلاحيات';b.onclick=()=>v102PermissionModal(i);cell.appendChild(b);
+    });
+  };
+}
 const _v102RemoveRow=removeRow;
 removeRow=function(id,i){
   if(!can(id,'d'))return toast('ليس لديك صلاحية الحذف');
