@@ -7,6 +7,7 @@ const {
   hasPostedSourceJournal,
   isChequeReturnTransition
 } = require('../server/journal-integrity');
+const { JOURNAL_SOURCE_MODULES } = require('../server/accounting');
 
 test('all journal-backed business collections map to their immutable journal source', () => {
   assert.deepEqual(SOURCE_MODULE_BY_COLLECTION, {
@@ -22,6 +23,10 @@ test('all journal-backed business collections map to their immutable journal sou
   });
   assert.equal(journalSourceModule('items'), null);
   assert.equal(journalSourceModule('__proto__'), null);
+});
+
+test('accounting journal source allowlist stays aligned with immutable source mappings', () => {
+  assert.deepEqual([...JOURNAL_SOURCE_MODULES].sort(), [...new Set(Object.values(SOURCE_MODULE_BY_COLLECTION))].sort());
 });
 
 test('posted source journal lookup is scoped to the mapped source and record id', async () => {
