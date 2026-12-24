@@ -629,7 +629,40 @@ showLogin=async function(msg){
   if(webOnly){const input=document.getElementById('serverLoginUrl');input.value=location.origin;input.readOnly=true;input.placeholder='الخادم الحالي'}
  }catch(_){}
 };
-if(!SES)showLogin();
+async function showInitialAdminSetup(){
+ if(window.HassounWebMode!==true)return;
+ try{
+  const statusResponse=await fetch('/api/v1/setup/status',{credentials:'same-origin',cache:'no-store'});
+  if(!statusResponse.ok)return;
+  const status=await statusResponse.json();
+  if(!status||status.needsInitialAdmin!==true)return;
+  const card=document.querySelector('#loginBox .lg-card');
+  if(!card)return;
+  card.innerHTML='<div class="lg-mark" aria-hidden="true"></div><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>إعداد أول مرة</small></div><p style="color:#52627a">لا يوجد مدير للشركة بعد. أنشئ حساب المدير الرئيسي مرة واحدة لبدء استخدام النظام.</p><div style="text-align:right"><input id="bootstrapToken" type="password" placeholder="رمز التفعيل الأولي" autocomplete="off"><input id="bootstrapUser" placeholder="اسم المدير" autocomplete="username"><input id="bootstrapPass" type="password" placeholder="كلمة مرور قوية (16 حرفًا على الأقل)" autocomplete="new-password"><button class="lg-btn" id="bootstrapBtn" type="button">إنشاء حساب المدير الرئيسي</button><button class="lg-btn" id="backToLoginBtn" type="button" style="background:#536176;margin-top:8px">العودة لتسجيل الدخول</button></div><div id="bootstrapMessage" role="status" aria-live="polite"></div>';
+  const message=document.getElementById('bootstrapMessage');
+  const button=document.getElementById('bootstrapBtn');
+  document.getElementById('backToLoginBtn').onclick=()=>showLogin();
+  button.onclick=async()=>{
+   const token=document.getElementById('bootstrapToken').value;
+   const username=document.getElementById('bootstrapUser').value.trim();
+   const password=document.getElementById('bootstrapPass').value;
+   if(token.length<32){message.textContent='أدخل رمز التفعيل الأولي الصحيح.';return}
+   if(!/^[\\p{L}\\p{N}_.-]{3,40}$/u.test(username)){message.textContent='اسم المدير يجب أن يكون من 3 إلى 40 حرفًا أو رقمًا.';return}
+   if(password.length<16||password.length>200){message.textContent='كلمة المرور يجب ألا تقل عن 16 حرفًا.';return}
+   button.disabled=true;message.textContent='جارٍ إنشاء حساب المدير...';
+   try{
+    const response=await fetch('/api/v1/setup/bootstrap',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','x-bootstrap-token':token},body:JSON.stringify({username,password})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'bootstrap_failed');
+    await showLogin('تم إنشاء حساب المدير الرئيسي. سجّل الدخول الآن.');
+   }catch(error){
+    message.textContent=error.message==='initial_admin_already_exists'?'تم إنشاء حساب المدير بالفعل. استخدم صفحة تسجيل الدخول.':error.message==='setup_unavailable'?'رمز التفعيل غير صحيح أو انتهت صلاحية الإعداد.':'تعذر إنشاء الحساب. تحقق من البيانات وحاول مرة أخرى.';
+   }finally{button.disabled=false}
+  };
+ }catch(_){}
+}
+if(!SES){showLogin().then(showInitialAdminSetup)}
+
 
 /* ===== HASSOUN v10.6: dashboard charts (inline SVG, no libraries, CSP-safe) ===== */
 function dashCharts(){const c=document.getElementById('content');if(!c||document.getElementById('hsCharts'))return;
