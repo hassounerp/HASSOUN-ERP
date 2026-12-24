@@ -7,12 +7,12 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'u
 
 
 test('web login offers first-admin bootstrap only when the central database is empty', () => {
-  assert.match(html, /api\\/v1\\/setup\\/status/);
+  assert.match(html, /api\/v1\/setup\/status/);
   assert.match(html, /needsInitialAdmin!==true/);
-  assert.match(html, /api\\/v1\\/setup\\/bootstrap/);
+  assert.match(html, /api\/v1\/setup\/bootstrap/);
   assert.match(html, /x-bootstrap-token/);
   assert.match(html, /bootstrapPass/);
-  assert.match(html, /password\\.length<16/);
+  assert.match(html, /password\.length<16/);
 });
 
 test('central administrator can open server-backed user management', () => {
