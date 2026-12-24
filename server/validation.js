@@ -14,6 +14,24 @@ function validPermissions(value) {
   return true;
 }
 
+function validateEmployeeProfile(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, error: 'invalid_employee_profile' };
+  const limits = { fullName: 160, department: 100, jobTitle: 120, phone: 30, employeeCode: 40 };
+  if (Object.keys(value).some(key => !Object.prototype.hasOwnProperty.call(limits, key))) {
+    return { ok: false, error: 'invalid_employee_profile' };
+  }
+  const profile = {};
+  for (const [key, max] of Object.entries(limits)) {
+    const field = value[key] === undefined || value[key] === null ? '' : value[key];
+    if (typeof field !== 'string' || field.length > max) return { ok: false, error: 'invalid_employee_profile' };
+    profile[key] = field.trim();
+  }
+  if (profile.phone && !/^[+0-9()\-\s]{6,30}$/.test(profile.phone)) {
+    return { ok: false, error: 'invalid_employee_phone' };
+  }
+  return { ok: true, profile };
+}
+
 function isUuid(value) {
   return typeof value === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -50,4 +68,4 @@ function validateCompanySettings(value) {
   return { ok: true, settings };
 }
 
-module.exports = { validPermissions, isUuid, parseLimit, validateCompanySettings };
+module.exports = { validPermissions, isUuid, parseLimit, validateCompanySettings, validateEmployeeProfile };
