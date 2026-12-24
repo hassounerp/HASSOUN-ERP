@@ -32,7 +32,7 @@ async function hasPostedSourceJournal(client, collection, recordId) {
 function isChequeReturnTransition(previous, next) {
   if (!previous || !next || typeof previous !== 'object' || typeof next !== 'object' ||
       previous.status !== 'تم الصرف' || next.status !== 'مرتد' ||
-      typeof next.returnDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(next.returnDate)) return false;
+      typeof next.returnDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(next.returnDate)) return false;
   const date = new Date(next.returnDate + 'T00:00:00.000Z');
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== next.returnDate) return false;
   const keys = new Set([...Object.keys(previous), ...Object.keys(next)]);
