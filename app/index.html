@@ -661,9 +661,11 @@ async function showInitialAdminSetup(){
   if(!status||status.needsInitialAdmin!==true)return;
   const card=document.querySelector('#loginBox .lg-card');
   if(!card)return;
-  card.innerHTML='<div class="lg-mark" aria-hidden="true"></div><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>إعداد أول مرة</small></div><p style="color:#52627a">لا يوجد مدير للشركة بعد. أنشئ حساب المدير الرئيسي مرة واحدة لبدء استخدام النظام.</p><div style="text-align:right"><input id="bootstrapToken" type="password" placeholder="رمز التفعيل الأولي" autocomplete="off"><input id="bootstrapUser" placeholder="اسم المدير" autocomplete="username"><input id="bootstrapPass" type="password" placeholder="كلمة مرور قوية (16 حرفًا على الأقل)" autocomplete="new-password"><button class="lg-btn" id="bootstrapBtn" type="button">إنشاء حساب المدير الرئيسي</button><button class="lg-btn" id="backToLoginBtn" type="button" style="background:#536176;margin-top:8px">العودة لتسجيل الدخول</button></div><div id="bootstrapMessage" role="status" aria-live="polite"></div>';
+  card.innerHTML='<div class="lg-mark" aria-hidden="true"></div><div class="lg-title"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small>إعداد أول مرة</small></div><p style="color:#52627a">لا يوجد مدير للشركة بعد. أنشئ حساب المدير الرئيسي مرة واحدة لبدء استخدام النظام.</p><form id="bootstrapForm" style="text-align:right"><input id="bootstrapToken" type="password" placeholder="رمز التفعيل الأولي" autocomplete="off"><input id="bootstrapUser" placeholder="اسم المدير" autocomplete="username"><input id="bootstrapPass" type="password" placeholder="كلمة مرور قوية (16 حرفًا على الأقل)" autocomplete="new-password"><button class="lg-btn" id="bootstrapBtn" type="submit">إنشاء حساب المدير الرئيسي</button></form><button class="lg-btn" id="backToLoginBtn" type="button" style="background:#536176;margin-top:8px">العودة لتسجيل الدخول</button><div id="bootstrapMessage" role="status" aria-live="polite"></div>';
   const message=document.getElementById('bootstrapMessage');
   const button=document.getElementById('bootstrapBtn');
+  const form=document.getElementById('bootstrapForm');
+  form.onsubmit=e=>{e.preventDefault();button.click()};
   document.getElementById('backToLoginBtn').onclick=()=>showLogin();
   button.onclick=async()=>{
    const token=document.getElementById('bootstrapToken').value;
