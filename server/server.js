@@ -1425,25 +1425,6 @@ app.get('/api/v1/accounting/reports/general-ledger/:code', currentSession, async
       FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
       WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date<$2
     `,[code,from]);
-    const [lines, closing, count] = await Promise.all([
-      pool.query(`
-        SELECT j.journal_no,j.journal_date,j.description,j.reference,l.debit::text,l.credit::text,l.memo
-        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
-        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
-        ORDER BY j.journal_date,j.journal_no,l.line_no LIMIT 1000
-      `,[code,from,to]),
-      pool.query(`
-        SELECT COALESCE(SUM(l.debit),0)::numeric(18,2)::text AS debit,
-               COALESCE(SUM(l.credit),0)::numeric(18,2)::text AS credit
-        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
-        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date<=$2
-      `,[code,to]),
-      pool.query(`
-        SELECT count(*)::int AS total
-        FROM hs_journal_lines l JOIN hs_journals j ON j.id=l.journal_id
-        WHERE l.account_code=$1 AND j.status='posted' AND j.journal_date BETWEEN $2 AND $3
-      `,[code,from,to])
-    ]);
     const limit=parseLimit(req.query.limit,250,1000);
     const rawOffset=Number(req.query.offset || 0);
     if(!Number.isSafeInteger(rawOffset)||rawOffset<0||rawOffset>1000000)return fail(res,400,'invalid_ledger_offset');
