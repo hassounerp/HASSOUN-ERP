@@ -368,7 +368,27 @@ let idle;function bump(){clearTimeout(idle);if(SES)idle=setTimeout(()=>logout('�
 ['click','keydown'].forEach(e=>document.addEventListener(e,bump));
 async function logout(msg){stopCentralRefresh();if(AUTH_MODE==='server'){try{await window.hsFS.apiLogout()}catch(e){}SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username')}SES=null;AUTH_MODE='server';sessionStorage.removeItem('hs_ses');showLogin(msg)}
 async function showLogin(msg){ /* central login UI is installed by the release login layer below */ }
-if(AUTH_MODE==='server'&&SES){(async()=>{try{const r=await window.hsFS.apiRequest({path:'/api/v1/auth/me',method:'GET'});if(!r||!r.ok||!r.data||!r.data.user)throw new Error('session_invalid');SERVER_USER=r.data.user;await initializeCentralSync();await loadCentralCompanySettings();navBuild();go('dashboard');bump()}catch(e){SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;SES=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username');await window.hsFS.apiLogout();showLogin('تعذر استعادة جلسة الشركة أو تحميل بياناتها. سجّل الدخول مرة أخرى.')}})()}else bump();
+if(AUTH_MODE==='server'&&SES'){
+ document.getElementById('content').innerHTML='<div class="panel" style="margin:24px;padding:24px;text-align:center"><b>جارٍ الاتصال ببيانات الشركة…</b><p class="muted">يرجى الانتظار قليلًا</p></div>';
+ let startupExpired=false,startupReady=false;
+ const startupWatchdog=setTimeout(()=>{if(startupReady)return;startupExpired=true;SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;SES=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username');showLogin('انتهت مهلة الاتصال ببيانات الشركة. تحقق من الاتصال وسجّل الدخول مرة أخرى.');},15000);
+ (async()=>{try{
+  const r=await window.hsFS.apiRequest({path:'/api/v1/auth/me',method:'GET'});
+  if(startupExpired)return;
+  if(!r||!r.ok||!r.data||!r.data.user)throw new Error('session_invalid');
+  SERVER_USER=r.data.user;
+  await initializeCentralSync();if(startupExpired)return;
+  await loadCentralCompanySettings();if(startupExpired)return;
+  startupReady=true;clearTimeout(startupWatchdog);navBuild();go('dashboard');bump();
+ }catch(e){
+  if(startupExpired)return;
+  startupReady=true;clearTimeout(startupWatchdog);
+  SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;SES=null;
+  localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username');
+  try{await window.hsFS.apiLogout()}catch(_){}
+  showLogin('تعذر استعادة جلسة الشركة أو تحميل بياناتها. سجّل الدخول مرة أخرى.');
+ }})();
+}else bump();
 
 /* ===== HASSOUN v5: company identity, documents, statements (additive) ===== */
 modules.push({id:'statements',name:'كشوف الحساب والمستندات',icon:'☷',special:true});
