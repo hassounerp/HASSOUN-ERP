@@ -76,3 +76,52 @@ test('project returns reverse net priced and unpriced quantities', () => {
   assert.equal(result.projects[0].returnsValue, 20);
   assert.equal(result.projects[0].complete, true);
 });
+
+test('a project return only reverses the matching item and warehouse allocation', () => {
+  const result = computeProjectMaterialCosts({
+    items: [
+      { name: 'Cement', warehouse: 'Main', openingQty: 5, openingCost: 100 },
+      { name: 'Sand', warehouse: 'Main', openingQty: 5 }
+    ],
+    issues: [
+      { date: '2026-12-02', item: 'Cement', warehouse: 'Main', type: 'صرف لمشروع', project: 'P7', qty: 2 },
+      { date: '2026-12-02', item: 'Sand', warehouse: 'Main', type: 'صرف لمشروع', project: 'P7', qty: 3 },
+      { date: '2026-12-03', item: 'Cement', warehouse: 'Main', type: 'مرتجع', project: 'P7', qty: 1 }
+    ]
+  });
+  assert.equal(result.projects[0].pricedQty, 1);
+  assert.equal(result.projects[0].unpricedQty, 3);
+  assert.equal(result.projects[0].materialCost, 100);
+  assert.equal(result.projects[0].returnsValue, 100);
+  assert.equal(result.projects[0].complete, false);
+});
+
+test('a project return restores the original issue cost after later purchases change average cost', () => {
+  const result = computeProjectMaterialCosts({
+    purchases: [
+      { date: '2026-12-01', item: 'Steel', warehouse: 'Main', qty: 10, price: 50 },
+      { date: '2026-12-03', item: 'Steel', warehouse: 'Main', qty: 10, price: 100 }
+    ],
+    issues: [
+      { date: '2026-12-02', item: 'Steel', warehouse: 'Main', type: 'صرف لمشروع', project: 'P8', qty: 4 },
+      { date: '2026-12-04', item: 'Steel', warehouse: 'Main', type: 'مرتجع', project: 'P8', qty: 1 },
+      { date: '2026-12-05', item: 'Steel', warehouse: 'Main', type: 'صرف لمشروع', project: 'P8', qty: 1 }
+    ]
+  });
+  assert.equal(result.projects[0].returnsValue, 50);
+  assert.equal(result.projects[0].pricedQty, 4);
+  assert.equal(result.projects[0].materialCost, 229.41);
+  assert.equal(result.projects[0].complete, true);
+});
+
+test('project costing rejects boolean and array quantities instead of coercing them', () => {
+  const result = computeProjectMaterialCosts({
+    purchases: [
+      { date: '2026-12-01', item: 'Steel', warehouse: 'Main', qty: true, price: 50 },
+      { date: '2026-12-01', item: 'Steel', warehouse: 'Main', qty: [], price: 50 }
+    ],
+    issues: [{ date: '2026-12-02', item: 'Steel', warehouse: 'Main', type: 'صرف لمشروع', project: 'P9', qty: 1 }]
+  });
+  assert.equal(result.projects[0].unpricedQty, 1);
+  assert.equal(result.projects[0].materialCost, 0);
+});
