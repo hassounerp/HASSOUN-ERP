@@ -262,3 +262,12 @@ test('approved subcontract certificate posts project cost against contractor lia
   assert.equal(buildSubcontractCertificateJournal({status:'غير معتمد',date:'2026-12-16',amount:100,contractor:'مقاول',project:'مشروع',certificateNo:'1'}).error,'subcontract_certificate_not_approved');
   assert.equal(buildSubcontractCertificateJournal({status:'معتمد',date:'2026-12-16',amount:100,contractor:'',project:'مشروع',certificateNo:'1'}).error,'invalid_subcontract_certificate_identity');
 });
+
+test('purchase journal rejects coercible nonnumeric quantity values', () => {
+  const base = { date: '2026-12-16', supplier: 'مورد', item: 'صنف', price: 10, payment: 'آجل', purchaseAccount: '1200' };
+  for (const qty of [true, false, [], [2], '   ', '1e3']) {
+    assert.equal(buildPurchaseJournal({ ...base, qty }).error, 'invalid_purchase_amount', String(qty));
+  }
+  assert.equal(buildPurchaseJournal({ ...base, qty: ' 1.25 ' }).ok, true);
+  assert.equal(buildPurchaseJournal({ ...base, qty: 1e-7 }).error, 'invalid_purchase_amount');
+});
