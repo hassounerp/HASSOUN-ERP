@@ -116,3 +116,11 @@ test('health check is reachable through the Netlify /api function prefix', () =>
   const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
   assert.match(source, /app\.get\(\['\/healthz', '\/api\/healthz'\], healthHandler\)/);
 });
+
+test('Vercel proxy hop is trusted for accurate rate limiting', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  assert.match(source, /process\.env\.VERCEL === '1' \|\| process\.env\.TRUST_PROXY === 'true'/);
+  assert.match(source, /app\.set\('trust proxy', 1\)/);
+});
