@@ -137,3 +137,48 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=month]::-webkit-c
 .ngrp.collapsed .gbody{display:none}
 .ngrp.searching.collapsed .gbody{display:block}
 .gbody{padding-top:2px}
+
+/* ---- responsive shell hardening: keep the complete ERP header and content visible ---- */
+html,body{max-width:100%;overflow-x:hidden}
+.shell{width:100%;min-width:0;min-height:100vh}
+main,.content{min-width:0;max-width:100%}
+.content{overflow-x:clip}
+.top{min-width:0;gap:10px}
+.top>div:first-child{min-width:0;flex:1 1 auto}
+.top>div:first-child>div{min-width:0}
+.topright{min-width:0;flex:0 1 auto;gap:8px}
+.topright .btn{white-space:nowrap}
+.tablewrap{max-width:100%;overscroll-behavior-x:contain}
+@media(max-width:760px){
+ .top{height:auto;min-height:68px;flex-wrap:wrap;padding:10px 12px;row-gap:8px}
+ .top>div:first-child{width:100%;flex:1 1 100%}
+ .topright{width:100%;flex:1 1 100%;justify-content:flex-end;gap:7px}
+ .topright .hd-word{display:none}
+ .topright .btn{padding:8px 10px;font-size:11px}
+ .topright .avatar{width:34px;height:34px;flex:0 0 34px}
+ .top h1{max-width:64vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .content{width:100%;padding:15px 12px}
+ .pagegrid,.hsCharts{grid-template-columns:minmax(0,1fr)}
+ .panel{min-width:0}
+ .tablewrap table{min-width:max-content}
+ .formgrid,.settings{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:420px){
+ .topright .btn{min-height:34px;padding:7px 8px}
+ .topright{justify-content:space-between}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .stat{padding:12px}
+ .stat .num{font-size:18px;overflow-wrap:anywhere}
+ .quick{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+ .quick button{min-width:0;padding:12px 6px}
+ .welcome h2{font-size:19px}
+ .search{min-width:0;width:100%}
+ .toolbar{width:100%}
+ .side{width:min(280px,86vw);right:calc(-1 * min(280px,86vw))}
+ .side.open{right:0}
+}
+@media(max-width:340px){
+ .topright .btn{font-size:10px;padding:6px}
+ .top h1{max-width:52vw;font-size:14px}
+ .cards{grid-template-columns:1fr}
+}
