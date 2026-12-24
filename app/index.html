@@ -647,7 +647,7 @@ async function showInitialAdminSetup(){
    const username=document.getElementById('bootstrapUser').value.trim();
    const password=document.getElementById('bootstrapPass').value;
    if(token.length<32){message.textContent='أدخل رمز التفعيل الأولي الصحيح.';return}
-   if(!/^[\\p{L}\\p{N}_.-]{3,40}$/u.test(username)){message.textContent='اسم المدير يجب أن يكون من 3 إلى 40 حرفًا أو رقمًا.';return}
+   if(!/^[\p{L}\p{N}_.-]{3,40}$/u.test(username)){message.textContent='اسم المدير يجب أن يكون من 3 إلى 40 حرفًا أو رقمًا.';return}
    if(password.length<16||password.length>200){message.textContent='كلمة المرور يجب ألا تقل عن 16 حرفًا.';return}
    button.disabled=true;message.textContent='جارٍ إنشاء حساب المدير...';
    try{
