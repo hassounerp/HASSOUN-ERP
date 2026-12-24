@@ -32,6 +32,16 @@ test('inventory quantities reject non-finite, negative and oversized values', ()
   assert.equal(quantity(0, true), 0);
 });
 
+test('inventory quantities reject booleans, arrays and whitespace coercion', () => {
+  assert.equal(quantity(true, true), null);
+  assert.equal(quantity(false, true), null);
+  assert.equal(quantity([], true), null);
+  assert.equal(quantity([2]), null);
+  assert.equal(quantity('   ', true), null);
+  assert.equal(quantity('1.25'), 1.25);
+  assert.equal(quantity('.5'), 0.5);
+});
+
 test('stock issues lock their item and warehouse and reject insufficient stock', async () => {
   const calls = [];
   const client = { query: async (sql, args) => {
