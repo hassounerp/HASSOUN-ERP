@@ -186,7 +186,7 @@
 if (typeof window !== 'undefined' && window.document) {
   window.addEventListener('DOMContentLoaded', function loadHassounUserAdminPro() {
     var script = window.document.createElement('script');
-    script.src = 'user-admin-pro.js?v=6';
+    script.src = 'user-admin-pro.js?v=7';
     script.defer = true;
     window.document.head.appendChild(script);
   }, { once: true });
