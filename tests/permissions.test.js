@@ -18,7 +18,9 @@ const ctx={
 ctx.me=()=>ctx.current;
 vm.createContext(ctx);
 vm.runInContext(html.slice(start,end),ctx);
+ctx.WR.accountant.push('accounts');
 ctx.current={u:'A',role:'accountant'};
+assert.strictEqual(ctx.can('accounts','w'),true,'accountant can manage the accounting accounts module');
 assert.strictEqual(ctx.can('clients','r'),true,'legacy accountant can read clients');
 assert.strictEqual(ctx.can('clients','w'),true,'legacy accountant can edit assigned modules');
 assert.strictEqual(ctx.can('clients','d'),true,'legacy accountant retains legacy delete access');
