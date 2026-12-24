@@ -10,6 +10,6 @@ test('mobile web layout keeps navigation off-canvas and exposes a menu control',
  const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
  assert.match(html,/class="btn secondary mobilemenu" onclick="toggleSide\(\)"/);
  assert.match(identity,/@media\s*\(max-width:\s*1100px\)/);
- assert.match(identity,/\.side\.open\s*\{\s*right:\s*0px?!important/);
+ assert.match(identity,/\.side\.open\s*\{\s*right:\s*0!important/);
  assert.match(identity,/\.side\s*\{[^}]*right:\s*-290px!important/s);
 });
