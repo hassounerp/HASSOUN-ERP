@@ -745,7 +745,7 @@ const _navG=navBuild;navBuild=function(){const n=document.getElementById('nav');
  let dash=null;const items=[],tail=[],seen=new Set();let inTail=false;
  [...n.children].forEach(e=>{if(e.classList.contains('navlabel')){if(e.textContent.trim().startsWith('الحساب'))inTail=true;if(inTail)tail.push(e);return}
   if(inTail){tail.push(e);return}const id=e.dataset.id;if(id==='dashboard'){dash=e;return}if(!id||seen.has(id))return;seen.add(id);items.push(e)});
- const ag=navGroupOf(active);let open=navGet();if(!open)open=['home'];if(_navLast!==active&&ag&&!open.includes(ag))open=[...open,ag];_navLast=active;navSet(open);
+ const ag=navGroupOf(active);let open=navGet();if(!open)open=['home'];try{if(SERVER_USER&&(SERVER_USER.role==='admin'||SERVER_USER.can_manage_users===true)&&!localStorage.getItem('hs_nav_admin_expanded_v1')){open=[...new Set([...open,'sys'])];navSet(open);localStorage.setItem('hs_nav_admin_expanded_v1','1')}}catch(e){}if(_navLast!==active&&ag&&!open.includes(ag))open=[...open,ag];_navLast=active;navSet(open);
  const mk=(key,label,btns)=>{if(!btns.length)return null;const s=document.createElement('section');s.className='ngrp';s.dataset.g=key;
   const h=document.createElement('button');h.type='button';h.className='ghead';h.innerHTML='<span></span><span class="gmeta"><i class="cnt">'+btns.length+'</i><i class="chev">▾</i></span>';h.firstChild.textContent=label;
   const body=document.createElement('div');body.className='gbody';btns.forEach(b=>body.appendChild(b));const isOpen=open.includes(key);s.classList.toggle('collapsed',!isOpen);h.setAttribute('aria-expanded',String(isOpen));
