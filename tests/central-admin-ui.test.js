@@ -76,6 +76,10 @@ test('central company settings are initialized before brand helpers run', () => 
   assert.ok(declaration >= 0 && declaration < brandHelper);
 });
 
+test('legacy local user-page enhancer is guarded when central mode has no usersPage', () => {
+  assert.ok(html.indexOf("if(typeof usersPage==='function'){") < html.indexOf('const _v102UsersPage=usersPage;'));
+});
+
 test('company identity and logo settings are shared through the central server', () => {
   assert.match(html, /async function centralSettingsPage\(c\)/);
   assert.match(html, /centralRequest\('\/api\/v1\/company-settings','GET'\)/);
