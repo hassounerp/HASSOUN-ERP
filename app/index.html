@@ -392,6 +392,7 @@ if(AUTH_MODE==='server'&&SES){
 
 /* ===== HASSOUN v5: company identity, documents, statements (additive) ===== */
 modules.push({id:'statements',name:'كشوف الحساب والمستندات',icon:'☷',special:true});
+let centralCompanySettings={};
 const co=()=>Object.assign({company:'',tagline:'',phone:'',address:'',email:'',tax:'',commercial:'',rep:''},AUTH_MODE==='server'?centralCompanySettings:(db().settings||{}));
 const DEF_LOGO=new URL('assets/logo-full.png',location.href).href; /* full logo, true transparency: used on printed paper */
 function applyBrand(){const c=co(),b=document.querySelector('.brand b'),i=document.querySelector('.brand .logo img');if(b&&c.company)b.textContent=c.company;if(i)i.src=(AUTH_MODE==='server'?centralCompanySettings.logo:db().logo)||'assets/mark.png';document.title=(c.company||'HASSOUN ERP')+' | نظام إدارة الشركات'}
