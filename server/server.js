@@ -12,7 +12,7 @@ const { validPermissions, isUuid, parseLimit, validateCompanySettings, validateE
 const userManagement = require('./user-management');
 const inventory = require('./inventory');
 const projectCosting = require('./project-costing');
-const { journalSourceModule, hasPostedSourceJournal } = require('./journal-integrity');
+const { journalSourceModule, hasPostedSourceJournal, isChequeReturnTransition } = require('./journal-integrity');
 const { isAllowedOrigin } = require('./origin');
 
 const scrypt = promisify(crypto.scrypt);
@@ -282,7 +282,10 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
     }
     if (old.rowCount) {
-      if (await hasPostedSourceJournal(client, collection, id)) {
+      const hasPostedJournal = await hasPostedSourceJournal(client, collection, id);
+      const allowedChequeReturn = collection === 'cheques' &&
+        isChequeReturnTransition(old.rows[0].payload, data);
+      if (hasPostedJournal && !allowedChequeReturn) {
         await client.query('ROLLBACK');
         return fail(res,409,collection === 'clientCertificates' || collection === 'subcontractCertificates'
           ? 'certificate_already_posted_immutable'
