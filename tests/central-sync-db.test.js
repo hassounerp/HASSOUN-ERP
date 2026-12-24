@@ -5,9 +5,9 @@ const { randomUUID } = require('node:crypto');
 const { Client } = require('pg');
 
 test('central sync change cursors follow transaction commit order', async () => {
-  assert.ok(process.env.DATABASE_URL, 'DATABASE_URL must be configured for the DB integration test');
-  const a = new Client({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
-  const b = new Client({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
+  assert.ok(process.env.TEST_DATABASE_URL, 'TEST_DATABASE_URL must point to a disposable test database; production DATABASE_URL is never used by DB integration tests');
+  const a = new Client({ connectionString: process.env.TEST_DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
+  const b = new Client({ connectionString: process.env.TEST_DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
   const idA = randomUUID(), idB = randomUUID();
   let aOpen = false, bOpen = false;
   await Promise.all([a.connect(), b.connect()]);
