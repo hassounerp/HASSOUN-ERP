@@ -492,6 +492,21 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
   if (!client) return;
   try {
     const { role, permissions, isActive, canManageUsers } = req.body || {};
+    const hasEmployeeProfile = Object.prototype.hasOwnProperty.call(req.body || {}, 'employeeProfile');
+    let employeeProfile;
+    if (hasEmployeeProfile) {
+      const profileInput = req.body.employeeProfile;
+      const profileKeys = ['fullName','department','jobTitle','phone','employeeCode'];
+      const profileLimits = { fullName: 160, department: 100, jobTitle: 120, phone: 30, employeeCode: 40 };
+      if (!profileInput || typeof profileInput !== 'object' || Array.isArray(profileInput) || Object.keys(profileInput).some(k => !profileKeys.includes(k))) return fail(res, 400, 'invalid_employee_profile');
+      employeeProfile = {};
+      for (const [key, max] of Object.entries(profileLimits)) {
+        const value = profileInput[key] === undefined || profileInput[key] === null ? '' : profileInput[key];
+        if (typeof value !== 'string' || value.length > max) return fail(res, 400, 'invalid_employee_profile');
+        employeeProfile[key] = value.trim();
+      }
+      if (employeeProfile.phone && !/^[+0-9()\\-\\s]{6,30}$/.test(employeeProfile.phone)) return fail(res, 400, 'invalid_employee_phone');
+    }
     if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
     if (permissions !== undefined && !validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
     if (permissions !== undefined && !userManagement.permissionsWithinAuthority(req.user, permissions, can, ROLE_READ, ROLE_WRITE)) return fail(res, 403, 'permissions_exceed_manager_scope');
@@ -500,7 +515,7 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
     if (canManageUsers !== undefined && !userManagement.canGrantUserManager(req.user)) return fail(res, 403, 'forbidden');
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_active_admin_guard'))");
-    const target = await client.query('SELECT id,role,is_active,created_by,can_manage_users FROM hs_users WHERE id=$1 FOR UPDATE', [req.params.id]);
+    const target = await client.query('SELECT id,role,is_active,created_by,can_manage_users,employee_profile FROM hs_users WHERE id=$1 FOR UPDATE', [req.params.id]);
     if (!target.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'user_not_found'); }
     const current = target.rows[0];
     if (!userManagement.canManageTarget(req.user, current)) { await client.query('ROLLBACK'); return fail(res, 403, 'forbidden'); }
@@ -512,8 +527,8 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
       if (others.rows[0].count < 1) { await client.query('ROLLBACK'); return fail(res, 409, 'last_active_admin'); }
     }
     const q = await client.query(
-      'UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),can_manage_users=COALESCE($5,can_manage_users),updated_at=now() WHERE id=$1 RETURNING id,username,role,permissions,is_active,can_manage_users,created_by',
-      [req.params.id, role || null, permissions || null, isActive === undefined ? null : isActive, canManageUsers === undefined ? null : canManageUsers]
+      'UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),can_manage_users=COALESCE($5,can_manage_users),employee_profile=CASE WHEN $7 THEN $6::jsonb ELSE employee_profile END,updated_at=now() WHERE id=$1 RETURNING id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile',
+      [req.params.id, role || null, permissions || null, isActive === undefined ? null : isActive, canManageUsers === undefined ? null : canManageUsers, hasEmployeeProfile ? employeeProfile : null, hasEmployeeProfile]
     );
     await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_update',{ targetUserId: req.params.id, canManageUsers: canManageUsers === undefined ? null : canManageUsers }]);
     await client.query('COMMIT');
