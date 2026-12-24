@@ -46,11 +46,11 @@ async function balanceForScope(client, item, warehouse, excludeId) {
   const result = await client.query(`
     SELECT COALESCE(SUM(
       CASE
-        WHEN collection = 'items' AND COALESCE(payload->>'openingQty','') ~ '^([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'
+        WHEN collection = 'items' AND COALESCE(payload->>'openingQty','') ~ '^[[:space:]]*([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?[[:space:]]*$'
           THEN (payload->>'openingQty')::numeric
-        WHEN collection = 'purchases' AND COALESCE(payload->>'qty','') ~ '^([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'
+        WHEN collection = 'purchases' AND COALESCE(payload->>'qty','') ~ '^[[:space:]]*([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?[[:space:]]*$'
           THEN (payload->>'qty')::numeric
-        WHEN collection = 'issues' AND COALESCE(payload->>'qty','') ~ '^([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'
+        WHEN collection = 'issues' AND COALESCE(payload->>'qty','') ~ '^[[:space:]]*([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?[[:space:]]*$'
           THEN CASE WHEN payload->>'type' IN ('مرتجع','تسوية إضافة') THEN (payload->>'qty')::numeric ELSE -(payload->>'qty')::numeric END
         ELSE 0
       END
