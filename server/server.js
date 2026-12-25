@@ -16,6 +16,7 @@ const projectCosting = require('./project-costing');
 const { journalSourceModule, hasSourceJournal, isChequeReturnTransition } = require('./journal-integrity');
 const { isAllowedOrigin } = require('./origin');
 const { normalizeDatabaseUrl } = require('./postgres-connection');
+const { resolveSupplierReference } = require('./supplier-reference');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -279,6 +280,19 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     }
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
+    if (collection === 'purchases' || collection === 'supplierPayments') {
+      const previous = old.rowCount ? old.rows[0].payload : null;
+      const sameLegacySupplier = previous && !previous.supplierId && previous.supplier === data.supplier;
+      if (sameLegacySupplier) {
+        // Preserve legacy identity state; never backfill old records by matching names.
+        delete data.supplierId;
+      } else {
+        const resolved = await resolveSupplierReference(client, data, { required: !old.rowCount || Boolean(data.supplierId) || Boolean(previous && previous.supplierId) });
+        if (!resolved.ok) { await client.query('ROLLBACK'); return fail(res, resolved.error === 'supplier_identity_ambiguous' ? 409 : 400, resolved.error); }
+        if (resolved.supplierId) data.supplierId = resolved.supplierId;
+        else delete data.supplierId;
+      }
+    }
     if (collection === 'items') {
       const stockCheck = await inventory.lockAndCheckItemChange(client, { data, id, oldData: old.rowCount ? old.rows[0].payload : null });
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
@@ -354,6 +368,13 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
         ? await inventory.lockAndCheckItemDelete(client, { data: movement.rows[0].payload })
         : await inventory.lockAndCheckDelete(client, { collection, data: movement.rows[0].payload });
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res,stockCheck.status || 409,stockCheck.error); }
+    }
+    if (collection === 'suppliers') {
+      const linked = await client.query(
+        "SELECT 1 FROM hs_records WHERE collection IN ('purchases','supplierPayments') AND deleted_at IS NULL AND payload->>'supplierId'=$1 LIMIT 1",
+        [id]
+      );
+      if (linked.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'supplier_has_linked_transactions'); }
     }
     if (journalSourceModule(collection)) {
       const sourceRecord = await client.query(
@@ -1400,8 +1421,11 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
     const q = await pool.query(`
       WITH source_moves AS (
         SELECT
-          lower(btrim(r.payload->>'supplier')) AS supplier_key,
-          btrim(r.payload->>'supplier') AS supplier,
+          CASE WHEN r.payload->>'supplierId' IS NOT NULL
+            THEN 'id:' || (r.payload->>'supplierId')
+            ELSE 'legacy:' || j.source_record_id::text END AS supplier_key,
+          r.payload->>'supplierId' AS supplier_id,
+          COALESCE(master.payload->>'name', btrim(r.payload->>'supplier')) AS supplier,
           j.journal_date,
           j.journal_no, j.reference, j.source_module, j.source_record_id,
           r.payload->>'invoice' AS invoice,
@@ -1410,6 +1434,8 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
         FROM hs_journals j
         JOIN hs_records r ON r.record_id=j.source_record_id
           AND r.collection=CASE WHEN j.source_module='purchases' THEN 'purchases' ELSE 'supplierPayments' END
+        LEFT JOIN hs_records master ON master.collection='suppliers'
+          AND master.record_id::text=r.payload->>'supplierId' AND master.deleted_at IS NULL
         JOIN LATERAL (
           SELECT COALESCE(sum(l.debit),0)::numeric AS debit,
                  COALESCE(sum(l.credit),0)::numeric AS credit
@@ -1423,7 +1449,7 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
           AND j.journal_date <= $2
       ),
       supplier_totals AS (
-        SELECT supplier_key, min(supplier) AS supplier,
+        SELECT supplier_key, max(supplier_id) AS supplier_id, min(supplier) AS supplier,
           COALESCE(sum(purchases) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_purchases,
           COALESCE(sum(payments) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_payments,
           COALESCE(sum(purchases-payments) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_balance,
@@ -1467,7 +1493,7 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
         unallocatedControlBalance: result.unallocated_control_balance,
         reconciled: result.reconciled
       },
-      basis: 'Posted source journals only. Supplier movements use actual debit/credit lines on control account 2000, not journal header totals. Credit purchases and supplier payments are attributed by source record supplier; purchases posted to another liability account, manual postings, and unattributed movements remain in the control-account difference.'
+      basis: 'Posted source journals only. Supplier movements use actual debit/credit lines on control account 2000, not journal header totals. New and explicitly linked records are grouped by immutable supplier record ID. Legacy records without supplierId remain separate and are never merged by similar names; purchases posted to another liability account, manual postings, and unattributed movements remain in the control-account difference.'
     });
   } catch (e) { next(e); }
 });
