@@ -15,3 +15,16 @@ test('mobile web layout keeps navigation off-canvas and exposes a menu control',
 });
 
 test('record screens have the HTML escaping helper they call',()=>{assert.match(html,/^function esc\(v\)\{/m);assert.match(html,/if\(AUTH_MODE==='server'\)return;const u=me\(\)/);});
+
+test('animated startup splash is present, accessible and has a bounded fail-safe',()=>{
+ const splash=fs.readFileSync(path.join(root,'splash.html'),'utf8');
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(html,/id="hsStartupSplash"/);
+ assert.match(html,/installHassounStartupSplash/);
+ assert.match(html,/15000/);
+ assert.match(html,/role="status"/);
+ assert.match(identity,/\.hs-startup\.is-hidden/);
+ assert.match(identity,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(splash,/@keyframes progress/);
+ assert.match(splash,/assets\/mark\.png/);
+});
