@@ -126,6 +126,25 @@ test('inventory item identity cannot be renamed while active movements reference
   assert.deepEqual(result, { ok: false, status: 409, error: 'item_identity_has_stock_movements' });
 });
 
+test('legacy movements with blank warehouse still protect item identity', async () => {
+  const { lockAndCheckItemChange } = require('../server/inventory');
+  let movementSql = '';
+  const client = { query: async sql => {
+    if (sql.includes('SELECT 1 FROM hs_records')) {
+      movementSql = sql;
+      return { rowCount: 1, rows: [{}] };
+    }
+    return { rows: [{ available: '5' }] };
+  } };
+  const result = await lockAndCheckItemChange(client, {
+    id: '11111111-1111-4111-8111-111111111111',
+    oldData: { name: 'Cement', warehouse: '' },
+    data: { name: 'Cement New', warehouse: '' }
+  });
+  assert.equal(result.error, 'item_identity_has_stock_movements');
+  assert.ok(movementSql.includes("COALESCE(NULLIF(BTRIM(payload->>'warehouse'),''),'غير محدد')"));
+});
+
 test('inventory item cannot be deleted while active movements reference it', async () => {
   const { lockAndCheckItemDelete } = require('../server/inventory');
   const client = { query: async sql => sql.includes('SELECT 1 FROM hs_records')
