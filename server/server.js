@@ -280,6 +280,16 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     }
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
+    if (collection === 'suppliers') {
+      const name = typeof data.name === 'string' ? data.name.trim() : '';
+      if (!name || name.length > 160) { await client.query('ROLLBACK'); return fail(res, 400, 'invalid_supplier_name'); }
+      data.name = name;
+      const duplicate = await client.query(
+        "SELECT 1 FROM hs_records WHERE collection='suppliers' AND deleted_at IS NULL AND lower(btrim(payload->>'name'))=lower(btrim($1)) AND ($2::uuid IS NULL OR record_id<>$2::uuid) LIMIT 1",
+        [name, old.rowCount ? id : null]
+      );
+      if (duplicate.rowCount) { await client.query('ROLLBACK'); return fail(res, 409, 'supplier_name_already_exists'); }
+    }
     if (collection === 'purchases' || collection === 'supplierPayments') {
       const previous = old.rowCount ? old.rows[0].payload : null;
       const sameSupplierOnUpdate = previous && previous.supplier === data.supplier && !data.supplierId;
