@@ -49,3 +49,18 @@ test('3D operations command center is part of the live dashboard and respects re
  assert.match(identity,/@keyframes hsPaperFloat/);
  assert.match(identity,/@media\(prefers-reduced-motion:reduce\)\{\.hs-orbit-b/);
 });
+
+test('operations dashboard exposes live inventory and fleet shortcuts from real collections',()=>{
+ assert.match(html,/let inventory=rows\('items'\),purchases=rows\('purchases'\),issues=rows\('issues'\),equipment=rows\('equipment'\)/);
+ assert.match(html,/warehouseCount/);
+ assert.match(html,/serviceCount/);
+ assert.match(html,/onclick="go\('items'\)"/);
+ assert.match(html,/onclick="go\('issues'\)"/);
+ assert.match(html,/onclick="go\('equipment'\)"/);
+ assert.match(html,/onclick="go\('equipmentMoves'\)"/);
+ assert.match(html,/حركة المعدات والصيانة/);
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/\.hs-deck-grid/);
+ assert.match(identity,/\.hs-deck-card:hover/);
+ assert.match(identity,/@media\(prefers-reduced-motion:reduce\)\{\.hs-deck-card/);
+});
