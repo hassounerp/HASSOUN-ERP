@@ -1437,8 +1437,8 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
         COALESCE((SELECT json_agg(row_to_json(s) ORDER BY s.supplier) FROM supplier_totals s),'[]'::json) AS suppliers,
         (SELECT row_to_json(c) FROM control c) AS control,
         COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0)::numeric(18,2)::text AS attributed_closing_balance,
-        (control.closing_balance::numeric-COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0))::numeric(18,2)::text AS unallocated_control_balance,
-        abs(control.closing_balance::numeric-COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0)) < 0.005 AS reconciled
+        ((SELECT closing_balance::numeric FROM control)-COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0))::numeric(18,2)::text AS unallocated_control_balance,
+        abs((SELECT closing_balance::numeric FROM control)-COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0)) < 0.005 AS reconciled
     `, [fromDate, toDate]);
     const result = q.rows[0];
     const control = result.control || { opening_balance: '0.00', period_movement: '0.00', closing_balance: '0.00' };
