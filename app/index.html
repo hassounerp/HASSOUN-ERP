@@ -1195,6 +1195,65 @@ render=function(){
   _v113Render();
 };
 
+
+/* Stable supplier identity selector for purchases and supplier payments. */
+const _supplierOpenModal = openModal;
+openModal = function(id, index = null) {
+  const result = _supplierOpenModal.apply(this, arguments);
+  if (id !== 'purchases' && id !== 'supplierPayments') return result;
+  const current = index === null ? {} : (rows(id)[index] || {});
+  const suppliers = rows('suppliers').filter(s => s && s._syncId && !s.archived && s.status !== 'مؤرشف');
+  const field = document.createElement('div');
+  field.className = 'field full supplier-identity-field';
+  const label = document.createElement('label');
+  label.textContent = 'المورد المسجل (معرّف ثابت)';
+  const select = document.createElement('select');
+  select.name = 'supplierId';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = index === null ? 'اختر المورد من دليل الموردين' : (current.supplierId ? 'اختر المورد' : 'سجل قديم غير مربوط — اختر للمراجعة');
+  select.appendChild(placeholder);
+  suppliers.forEach(s => {
+    const option = document.createElement('option');
+    option.value = s._syncId;
+    option.textContent = String(s.name || 'مورد بدون اسم');
+    option.dataset.name = String(s.name || '');
+    if (current.supplierId === s._syncId) option.selected = true;
+    select.appendChild(option);
+  });
+  if (current.supplierId && !suppliers.some(s => s._syncId === current.supplierId)) {
+    const option = document.createElement('option');
+    option.value = current.supplierId;
+    option.textContent = 'مورد مرتبط سابقاً (غير متاح حالياً)';
+    option.selected = true;
+    select.appendChild(option);
+  }
+  const supplierName = document.querySelector('#recordForm [name="supplier"]');
+  if (index === null) select.required = true;
+  select.addEventListener('change', () => {
+    const chosen = select.selectedOptions[0];
+    if (supplierName && chosen && chosen.dataset.name) supplierName.value = chosen.dataset.name;
+  });
+  const help = document.createElement('small');
+  help.className = 'muted';
+  help.textContent = 'يُحفظ المعرّف الثابت مع الفاتورة أو الدفعة. السجلات القديمة لا تُربط تلقائياً.';
+  field.append(label, select, help);
+  document.getElementById('formFields').appendChild(field);
+  return result;
+};
+const _supplierForm = document.getElementById('recordForm');
+const _supplierSubmit = _supplierForm.onsubmit;
+_supplierForm.onsubmit = function(event) {
+  if (editing && (editing.id === 'purchases' || editing.id === 'supplierPayments')) {
+    const module = modules.find(item => item.id === editing.id);
+    if (module && !module.fields.some(field => field[0] === 'supplierId')) {
+      module.fields.push(['supplierId', 'معرّف المورد', 'text']);
+      try { return _supplierSubmit.call(this, event); }
+      finally { module.fields.pop(); }
+    }
+  }
+  return _supplierSubmit.call(this, event);
+};
 navBuild();render();
 </script><script src="supplier-ledger-report.js"></script><script src="user-admin-pro.js"></script><script src="worker-admin.js"></script>
 </body></html>
