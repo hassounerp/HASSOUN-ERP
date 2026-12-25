@@ -64,6 +64,20 @@ jobs:
       - name: Run full browser UI regression suite
         shell: bash
         run: set -o pipefail; npm run test:ui 2>&1 | tee browser-ui-test.log
+      - name: Upload Linux test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HASSOUN-ERP-Linux-diagnostics-${{ github.run_id }}
+          path: |
+            npm-install.log
+            npm-test.log
+            server-test.log
+            migration.log
+            database-test.log
+            browser-ui-test.log
+          if-no-files-found: ignore
+          retention-days: 7
   windows-build:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -72,8 +86,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install
-      - run: npm run dist
+      - name: Install Windows dependencies
+        run: npm install --no-audit --no-fund 2>&1 | Tee-Object -FilePath windows-install.log
+      - name: Build Windows installers
+        run: npm run dist 2>&1 | Tee-Object -FilePath windows-build.log
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
@@ -84,23 +100,13 @@ jobs:
             dist/*.blockmap
           if-no-files-found: error
           retention-days: 30
-
-  diagnostics:
-    if: always()
-    needs: [node-tests, windows-build]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download test and build logs
-        uses: actions/download-artifact@v4
-        with:
-          pattern: HASSOUN-ERP-ci-diagnostics-*
-          merge-multiple: true
-          path: diagnostics
-        continue-on-error: true
-      - name: Upload combined diagnostics
+      - name: Upload Windows build diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HASSOUN-ERP-ci-diagnostics-${{ github.run_id }}
-          path: diagnostics
+          name: HASSOUN-ERP-Windows-diagnostics-${{ github.run_id }}
+          path: |
+            windows-install.log
+            windows-build.log
           if-no-files-found: ignore
           retention-days: 7
