@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
   SOURCE_MODULE_BY_COLLECTION,
   journalSourceModule,
+  hasSourceJournal,
   hasPostedSourceJournal,
   isChequeReturnTransition
 } = require('../server/journal-integrity');
@@ -38,6 +39,18 @@ test('posted source journal lookup is scoped to the mapped source and record id'
   } };
   assert.equal(await hasPostedSourceJournal(client, 'purchases', 'record-1'), true);
   assert.deepEqual(args, ['purchases', 'record-1']);
+});
+
+test('any linked source journal locks its source record, including a draft journal', async () => {
+  let sql;
+  const client = { query: async (query, values) => {
+    sql = query;
+    assert.deepEqual(values, ['purchases', 'record-draft']);
+    return { rowCount: 1, rows: [{}] };
+  } };
+  assert.equal(await hasSourceJournal(client, 'purchases', 'record-draft'), true);
+  assert.match(sql, /source_module=\$1 AND source_record_id=\$2 LIMIT 1/);
+  assert.doesNotMatch(sql, /status\s*=\s*'posted'/);
 });
 
 test('collections without journal sources do not query the database', async () => {
