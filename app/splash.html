@@ -1,24 +1,61 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: data:; script-src 'unsafe-inline'">
+<meta name="theme-color" content="#09090b">
 <title>HASSOUN ERP</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#121212;font-family:"Segoe UI","Cairo",Tahoma,Arial,sans-serif;-webkit-user-select:none;user-select:none}
-.bg{position:fixed;inset:0;background:linear-gradient(rgba(8,8,10,.66),rgba(8,8,10,.8)),url(assets/bg.jpg) center/cover no-repeat}
-.card{position:absolute;inset:26px;border-radius:18px;background:rgba(50,53,60,.55);border:1px solid rgba(255,255,255,.13);box-shadow:0 24px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:0 44px}
-.row{display:flex;align-items:center;gap:22px;direction:ltr}
-.row img.m{height:104px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.6))}
-.t img{height:34px;display:block}.t small{display:block;margin-top:8px;color:#a7a7a7;font-weight:700;font-size:15px;letter-spacing:.5px}
-.bar{width:100%;height:13px;border-radius:9px;background:rgba(0,0,0,.45);border:1px solid #6d0b0b;box-shadow:0 0 16px rgba(200,1,1,.28);overflow:hidden}
-.bar i{display:block;height:100%;width:6%;border-radius:9px;background:linear-gradient(90deg,#7a0000,#ea1c1c 85%,#ffcdd2);box-shadow:0 0 12px rgba(229,57,53,.8);animation:fill 2.4s cubic-bezier(.3,.7,.2,1) forwards}
-@keyframes fill{to{width:92%}}
-.msg{color:#d0d0d0;font-size:14px;margin-top:-12px}
-</style></head><body>
-<div class="bg"></div>
-<div class="card">
- <div class="row"><img class="m" src="assets/mark.png" alt=""><div class="t"><img src="assets/wordmark.png" alt="HASSOUN ERP"><small id="v">v</small></div></div>
- <div class="bar"><i></i></div>
- <div class="msg">جاري تحميل النظام...</div>
-</div>
-<script>var v=(location.search.match(/[?&]v=([\d.]+)/)||[])[1];document.getElementById('v').textContent='v'+(v||'')</script>
-</body></html>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09090b;font-family:"Segoe UI","Cairo",Tahoma,Arial,sans-serif;user-select:none}
+.scene{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#321015 0,#171014 38%,#09090b 78%)}
+.scene:before,.scene:after{content:"";position:absolute;width:440px;height:440px;border-radius:50%;filter:blur(75px);opacity:.23;pointer-events:none}
+.scene:before{background:#c90019;top:-260px;right:-110px;animation:drift 8s ease-in-out infinite alternate}
+.scene:after{background:#7d111b;bottom:-310px;left:-120px;animation:drift 10s ease-in-out infinite alternate-reverse}
+.grid{position:absolute;inset:0;opacity:.13;background-image:linear-gradient(#ffffff0c 1px,transparent 1px),linear-gradient(90deg,#ffffff0c 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+.card{position:absolute;inset:22px;border:1px solid #ffffff20;border-radius:22px;background:linear-gradient(145deg,#242126d9,#111114e8);box-shadow:0 28px 90px #000a,inset 0 1px 0 #ffffff12;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 48px;gap:22px;animation:cardIn .75s cubic-bezier(.2,.8,.2,1) both}
+.brand{display:flex;align-items:center;justify-content:center;gap:23px;direction:ltr}
+.logoWrap{width:112px;height:112px;display:grid;place-items:center;position:relative;flex:0 0 auto}
+.logoWrap:before,.logoWrap:after{content:"";position:absolute;inset:3px;border:1px solid #d51a2b88;border-radius:28px;transform:rotate(45deg);animation:ring 12s linear infinite}
+.logoWrap:after{inset:12px;border-color:#ffffff25;transform:rotate(0);animation:ringBack 15s linear infinite}
+.logo{width:84px;height:84px;object-fit:contain;position:relative;z-index:1;filter:drop-shadow(0 10px 20px #000b);animation:float 3.4s ease-in-out infinite}
+.word img{display:block;width:230px;max-width:100%;height:auto;max-height:44px;object-fit:contain}
+.word strong{display:block;margin-top:13px;color:#e8e8e8;font-size:13px;letter-spacing:2.5px;font-weight:600;text-align:left}
+.word small{display:block;margin-top:7px;color:#9d9da3;font-size:12px;letter-spacing:.4px;text-align:left}
+.divider{width:min(420px,100%);height:1px;background:linear-gradient(90deg,transparent,#ffffff35,transparent);margin:3px 0}
+.loading{width:min(420px,100%);display:grid;gap:13px}
+.status{display:flex;justify-content:space-between;align-items:center;color:#d5d5d8;font-size:13px}
+.dots:after{content:"";display:inline-block;width:18px;text-align:right;animation:dots 1.3s steps(4,end) infinite}
+.track{height:5px;border-radius:10px;background:#ffffff16;overflow:hidden;position:relative}
+.track i{position:absolute;inset:0 auto 0 0;width:34%;border-radius:10px;background:linear-gradient(90deg,#7c0713,#ed2339,#ff9aa4);box-shadow:0 0 18px #e51b37aa;animation:progress 1.65s ease-in-out infinite}
+.foot{position:absolute;bottom:17px;color:#77777f;font-size:10px;letter-spacing:1.3px}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes ring{to{transform:rotate(405deg)}}
+@keyframes ringBack{to{transform:rotate(-360deg)}}
+@keyframes drift{to{transform:translate(35px,25px) scale(1.12)}}
+@keyframes progress{0%{left:-38%}100%{left:105%}}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
+@media(max-width:520px){.card{inset:12px;padding:22px 18px;gap:18px}.brand{flex-direction:column;gap:10px}.logoWrap{width:90px;height:90px}.logo{width:68px;height:68px}.word img{width:190px}.word strong,.word small{text-align:center}.word strong{font-size:11px}.status{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="scene"><div class="grid"></div></div>
+<main class="card" aria-label="بدء تشغيل HASSOUN ERP">
+ <div class="brand">
+  <div class="logoWrap"><img class="logo" src="assets/mark.png" alt="HASSOUN ERP"></div>
+  <div class="word"><img src="assets/wordmark.png" alt="HASSOUN ERP"><strong>نظام إدارة موارد الشركة</strong><small id="version">الإصدار</small></div>
+ </div>
+ <div class="divider"></div>
+ <div class="loading">
+  <div class="status"><span>جاري تجهيز مساحة العمل</span><span class="dots">يرجى الانتظار</span></div>
+  <div class="track" role="progressbar" aria-label="تحميل النظام"><i></i></div>
+ </div>
+ <div class="foot">HASSOUN ERP · SMART BUSINESS MANAGEMENT</div>
+</main>
+<script>var v=(location.search.match(/[?&]v=([\d.]+)/)||[])[1];document.getElementById('version').textContent='الإصدار '+(v||'11.4.0')</script>
+</body>
+</html>
