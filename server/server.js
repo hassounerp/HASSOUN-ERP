@@ -1403,11 +1403,17 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
           lower(btrim(r.payload->>'supplier')) AS supplier_key,
           btrim(r.payload->>'supplier') AS supplier,
           j.journal_date,
-          CASE WHEN j.source_module='purchases' THEN j.total ELSE 0::numeric END AS purchases,
-          CASE WHEN j.source_module='supplier_payments' THEN j.total ELSE 0::numeric END AS payments
+          CASE WHEN j.source_module='purchases' THEN COALESCE(payable.credit,0) ELSE 0::numeric END AS purchases,
+          CASE WHEN j.source_module='supplier_payments' THEN COALESCE(payable.debit,0) ELSE 0::numeric END AS payments
         FROM hs_journals j
         JOIN hs_records r ON r.record_id=j.source_record_id
           AND r.collection=CASE WHEN j.source_module='purchases' THEN 'purchases' ELSE 'supplierPayments' END
+        JOIN LATERAL (
+          SELECT COALESCE(sum(l.debit),0)::numeric AS debit,
+                 COALESCE(sum(l.credit),0)::numeric AS credit
+          FROM hs_journal_lines l
+          WHERE l.journal_id=j.id AND l.account_code='2000'
+        ) payable ON payable.debit<>0 OR payable.credit<>0
         WHERE j.status='posted'
           AND j.source_module IN ('purchases','supplier_payments')
           AND btrim(COALESCE(r.payload->>'supplier','')) <> ''
