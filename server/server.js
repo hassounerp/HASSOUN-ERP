@@ -1403,6 +1403,8 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
           lower(btrim(r.payload->>'supplier')) AS supplier_key,
           btrim(r.payload->>'supplier') AS supplier,
           j.journal_date,
+          j.journal_no, j.reference, j.source_module, j.source_record_id,
+          r.payload->>'invoice' AS invoice,
           CASE WHEN j.source_module='purchases' THEN COALESCE(payable.credit,0) ELSE 0::numeric END AS purchases,
           CASE WHEN j.source_module='supplier_payments' THEN COALESCE(payable.debit,0) ELSE 0::numeric END AS payments
         FROM hs_journals j
@@ -1427,7 +1429,13 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
           COALESCE(sum(purchases-payments) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_balance,
           COALESCE(sum(purchases) FILTER (WHERE journal_date BETWEEN $1 AND $2),0)::numeric(18,2)::text AS period_purchases,
           COALESCE(sum(payments) FILTER (WHERE journal_date BETWEEN $1 AND $2),0)::numeric(18,2)::text AS period_payments,
-          COALESCE(sum(purchases-payments),0)::numeric(18,2)::text AS closing_balance
+          COALESCE(sum(purchases-payments),0)::numeric(18,2)::text AS closing_balance,
+          COALESCE(json_agg(json_build_object(
+            'date',journal_date,'journalNo',journal_no,'source',source_module,
+            'sourceRecordId',source_record_id,'reference',reference,'invoice',invoice,
+            'debit',payments::numeric(18,2)::text,'credit',purchases::numeric(18,2)::text,
+            'balanceEffect',(purchases-payments)::numeric(18,2)::text
+          ) ORDER BY journal_date,journal_no),'[]'::json) AS transactions
         FROM source_moves GROUP BY supplier_key
       ),
       control AS (
@@ -1459,7 +1467,7 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
         unallocatedControlBalance: result.unallocated_control_balance,
         reconciled: result.reconciled
       },
-      basis: 'Posted source journals only; credit purchases and supplier payments are attributed by source record supplier. Manual or unattributed postings remain in the control-account difference.'
+      basis: 'Posted source journals only. Supplier movements use actual debit/credit lines on control account 2000, not journal header totals. Credit purchases and supplier payments are attributed by source record supplier; purchases posted to another liability account, manual postings, and unattributed movements remain in the control-account difference.'
     });
   } catch (e) { next(e); }
 });
