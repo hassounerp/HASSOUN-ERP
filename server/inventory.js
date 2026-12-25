@@ -91,8 +91,20 @@ async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
   }
   return { ok: true };
 }
+async function hasActiveItemMovements(client, item, warehouse) {
+  const result = await client.query(
+    "SELECT 1 FROM hs_records WHERE deleted_at IS NULL AND collection IN ('purchases','issues') AND payload->>'item'=$1 AND payload->>'warehouse'=$2 LIMIT 1",
+    [String(item || '').trim(), String(warehouse || 'غير محدد').trim()]
+  );
+  return result.rowCount > 0;
+}
 async function lockAndCheckItemChange(client, { data, id, oldData }) {
   await lockScopes(client, [data, oldData]);
+  if (oldData && (String(oldData.name || '').trim() !== String(data.name || '').trim() ||
+      String(oldData.warehouse || 'غير محدد').trim() !== String(data.warehouse || 'غير محدد').trim()) &&
+      await hasActiveItemMovements(client, oldData.name, oldData.warehouse)) {
+    return { ok: false, status: 409, error: 'item_identity_has_stock_movements' };
+  }
   const scopes = new Map();
   if (oldData) scopes.set(String(oldData.name || '').trim() + '\\u0000' + String(oldData.warehouse || 'غير محدد').trim(), oldData);
   scopes.set(String(data.name || '').trim() + '\\u0000' + String(data.warehouse || 'غير محدد').trim(), data);
@@ -107,6 +119,9 @@ async function lockAndCheckItemChange(client, { data, id, oldData }) {
 }
 async function lockAndCheckItemDelete(client, { data }) {
   await lockScopes(client, [data]);
+  if (await hasActiveItemMovements(client, data.name, data.warehouse)) {
+    return { ok: false, status: 409, error: 'item_has_stock_movements' };
+  }
   const balance = await balanceForScope(client, data.name, data.warehouse || 'غير محدد', null);
   const after = balance - Number(data.openingQty || 0);
   if (!Number.isFinite(after) || after < 0) return { ok: false, status: 409, error: 'item_delete_would_overdraw' };
