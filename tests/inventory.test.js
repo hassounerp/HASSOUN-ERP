@@ -113,6 +113,30 @@ test('reducing an item opening balance cannot overdraw existing stock movements'
   assert.equal(result.error, 'opening_stock_change_would_overdraw');
 });
 
+test('inventory item identity cannot be renamed while active movements reference it', async () => {
+  const { lockAndCheckItemChange } = require('../server/inventory');
+  const client = { query: async sql => sql.includes('SELECT 1 FROM hs_records')
+    ? { rowCount: 1, rows: [{}] }
+    : { rows: [{ available: '5' }] } };
+  const result = await lockAndCheckItemChange(client, {
+    id: '11111111-1111-4111-8111-111111111111',
+    oldData: { name: 'Cement', warehouse: 'Main', openingQty: 5 },
+    data: { name: 'Cement New', warehouse: 'Main', openingQty: 5 }
+  });
+  assert.deepEqual(result, { ok: false, status: 409, error: 'item_identity_has_stock_movements' });
+});
+
+test('inventory item cannot be deleted while active movements reference it', async () => {
+  const { lockAndCheckItemDelete } = require('../server/inventory');
+  const client = { query: async sql => sql.includes('SELECT 1 FROM hs_records')
+    ? { rowCount: 1, rows: [{}] }
+    : { rows: [{ available: '5' }] } };
+  const result = await lockAndCheckItemDelete(client, {
+    data: { name: 'Cement', warehouse: 'Main', openingQty: 5 }
+  });
+  assert.deepEqual(result, { ok: false, status: 409, error: 'item_has_stock_movements' });
+});
+
 test('deleting an item is rejected when removing opening stock would make balance negative', async () => {
   const { lockAndCheckItemDelete } = require('../server/inventory');
   const client = { query: async sql => sql.includes('SELECT COALESCE(SUM(') ? { rows: [{ available: '3' }] } : { rows: [] } };
