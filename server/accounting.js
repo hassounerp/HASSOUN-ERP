@@ -13,7 +13,7 @@ function toQuantity(value) {
 function decimalRatio(value) {
   const raw = String(value).trim();
   if (!raw || raw.length > 128) return null;
-  const match = /^(?:(\\d+)(?:\\.(\\d*))?|\\.(\\d+))(?:e([+-]?\\d+))?$/i.exec(raw);
+  const match = /^(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i.exec(raw);
   if (!match) return null;
   const whole = match[1] || '0';
   const fraction = match[2] === undefined ? (match[3] || '') : match[2];
@@ -21,7 +21,7 @@ function decimalRatio(value) {
   if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 100) return null;
   const scale = fraction.length - exponent;
   if (Math.abs(scale) > 128) return null;
-  let numerator = BigInt((whole + fraction).replace(/^0+(?=\\d)/, ''));
+  let numerator = BigInt((whole + fraction).replace(/^0+(?=\d)/, ''));
   let denominator = 1n;
   if (scale > 0) denominator = 10n ** BigInt(scale);
   else if (scale < 0) numerator *= 10n ** BigInt(-scale);
