@@ -55,8 +55,15 @@ function computeProjectMaterialCosts({ items = [], purchases = [], issues = [] }
   const events = [
     ...purchases.map(r => ({ ...r, kind: 'purchase' })),
     ...issues.map(r => ({ ...r, kind: 'issue' }))
-  ].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) ||
-    (a.kind === b.kind ? 0 : a.kind === 'purchase' ? -1 : 1));
+  ].sort((a, b) => {
+    const byDate = String(a.date || '').localeCompare(String(b.date || ''));
+    if (byDate) return byDate;
+    const aCreated = Date.parse(a.createdAt || '') || 0;
+    const bCreated = Date.parse(b.createdAt || '') || 0;
+    if (aCreated && bCreated && aCreated !== bCreated) return aCreated - bCreated;
+    // Legacy/test rows without creation timestamps retain deterministic purchase-first ordering.
+    return a.kind === b.kind ? 0 : a.kind === 'purchase' ? -1 : 1;
+  });
 
   for (const event of events) {
     const qty = num(event.qty);
