@@ -15,6 +15,7 @@ const inventory = require('./inventory');
 const projectCosting = require('./project-costing');
 const { journalSourceModule, hasPostedSourceJournal, isChequeReturnTransition } = require('./journal-integrity');
 const { isAllowedOrigin } = require('./origin');
+const { normalizeDatabaseUrl } = require('./postgres-connection');
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -24,7 +25,7 @@ const sessionHours = Number(process.env.SESSION_HOURS || 10);
 if (!Number.isInteger(sessionHours) || sessionHours < 1 || sessionHours > 720) throw new Error('SESSION_HOURS must be an integer between 1 and 720');
 const cookieName = 'hs_session';
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL),
   ssl: process.env.PGSSL === 'disable' ? false : (production ? { rejectUnauthorized: true } : undefined),
   max: Number(process.env.PG_POOL_MAX || 10),
   idleTimeoutMillis: 30000,
