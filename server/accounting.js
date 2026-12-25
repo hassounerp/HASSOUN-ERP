@@ -10,6 +10,33 @@ function toQuantity(value) {
   return Number.isFinite(n) && n > 0 && n <= 1e9 ? n : null;
 }
 
+function decimalRatio(value) {
+  const raw = String(value).trim();
+  if (!raw || raw.length > 128) return null;
+  const match = /^(?:(\\d+)(?:\\.(\\d*))?|\\.(\\d+))(?:e([+-]?\\d+))?$/i.exec(raw);
+  if (!match) return null;
+  const whole = match[1] || '0';
+  const fraction = match[2] === undefined ? (match[3] || '') : match[2];
+  const exponent = match[4] === undefined ? 0 : Number(match[4]);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 100) return null;
+  const scale = fraction.length - exponent;
+  if (Math.abs(scale) > 128) return null;
+  let numerator = BigInt((whole + fraction).replace(/^0+(?=\\d)/, ''));
+  let denominator = 1n;
+  if (scale > 0) denominator = 10n ** BigInt(scale);
+  else if (scale < 0) numerator *= 10n ** BigInt(-scale);
+  return { numerator, denominator };
+}
+
+function purchaseTotalCents(quantity, unitPriceCents) {
+  const ratio = decimalRatio(quantity);
+  if (!ratio || !Number.isSafeInteger(unitPriceCents) || unitPriceCents <= 0) return null;
+  const product = ratio.numerator * BigInt(unitPriceCents);
+  const rounded = (2n * product + ratio.denominator) / (2n * ratio.denominator);
+  if (rounded <= 0n || rounded > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(rounded);
+}
+
 function toCents(value) {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   const raw = String(value).trim();
@@ -180,8 +207,8 @@ function buildPurchaseJournal(record) {
   if (!validDate(record.date)) return { ok: false, error: 'invalid_purchase_date' };
   const qty = toQuantity(record.qty), priceCents = toCents(record.price);
   if (qty === null || priceCents === null || priceCents <= 0) return { ok: false, error: 'invalid_purchase_amount' };
-  const totalCents = Math.round(qty * priceCents);
-  if (!Number.isSafeInteger(totalCents) || totalCents <= 0) return { ok: false, error: 'invalid_purchase_amount' };
+  const totalCents = purchaseTotalCents(record.qty, priceCents);
+  if (totalCents === null) return { ok: false, error: 'invalid_purchase_amount' };
   const debitAccountCode = typeof record.purchaseAccount === 'string' ? record.purchaseAccount.trim() : '';
   if (!/^[0-9A-Za-z._-]{2,30}$/.test(debitAccountCode)) return { ok: false, error: 'invalid_purchase_debit_account' };
   const payment = typeof record.payment === 'string' ? record.payment.trim() : '';
