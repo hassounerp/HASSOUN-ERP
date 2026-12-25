@@ -1418,6 +1418,7 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
         SELECT supplier_key, min(supplier) AS supplier,
           COALESCE(sum(purchases) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_purchases,
           COALESCE(sum(payments) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_payments,
+          COALESCE(sum(purchases-payments) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_balance,
           COALESCE(sum(purchases) FILTER (WHERE journal_date BETWEEN $1 AND $2),0)::numeric(18,2)::text AS period_purchases,
           COALESCE(sum(payments) FILTER (WHERE journal_date BETWEEN $1 AND $2),0)::numeric(18,2)::text AS period_payments,
           COALESCE(sum(purchases-payments),0)::numeric(18,2)::text AS closing_balance
@@ -1435,12 +1436,13 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
       SELECT
         COALESCE((SELECT json_agg(row_to_json(s) ORDER BY s.supplier) FROM supplier_totals s),'[]'::json) AS suppliers,
         (SELECT row_to_json(c) FROM control c) AS control,
-        COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0)::numeric(18,2)::text AS attributed_closing_balance
+        COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0)::numeric(18,2)::text AS attributed_closing_balance,
+        (control.closing_balance::numeric-COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0))::numeric(18,2)::text AS unallocated_control_balance,
+        abs(control.closing_balance::numeric-COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0)) < 0.005 AS reconciled
     `, [fromDate, toDate]);
     const result = q.rows[0];
     const control = result.control || { opening_balance: '0.00', period_movement: '0.00', closing_balance: '0.00' };
-    const attributed = Number(result.attributed_closing_balance);
-    const controlClosing = Number(control.closing_balance);
+    
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       from: fromDate, to: toDate, controlAccount: '2000',
@@ -1448,8 +1450,8 @@ app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req
       control,
       reconciliation: {
         attributedClosingBalance: result.attributed_closing_balance,
-        unallocatedControlBalance: (controlClosing - attributed).toFixed(2),
-        reconciled: Math.abs(controlClosing - attributed) < 0.005
+        unallocatedControlBalance: result.unallocated_control_balance,
+        reconciled: result.reconciled
       },
       basis: 'Posted source journals only; credit purchases and supplier payments are attributed by source record supplier. Manual or unattributed postings remain in the control-account difference.'
     });
