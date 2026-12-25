@@ -282,10 +282,11 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
     if (collection === 'purchases' || collection === 'supplierPayments') {
       const previous = old.rowCount ? old.rows[0].payload : null;
-      const sameLegacySupplier = previous && !previous.supplierId && previous.supplier === data.supplier;
-      if (sameLegacySupplier) {
-        // Preserve legacy identity state; never backfill old records by matching names.
-        delete data.supplierId;
+      const sameSupplierOnUpdate = previous && previous.supplier === data.supplier && !data.supplierId;
+      if (sameSupplierOnUpdate) {
+        // Keep the stable ID when the displayed supplier name has not changed.
+        if (previous.supplierId) data.supplierId = previous.supplierId;
+        else delete data.supplierId; // Never backfill legacy records by matching names.
       } else {
         const resolved = await resolveSupplierReference(client, data, { required: !old.rowCount || Boolean(data.supplierId) || Boolean(previous && previous.supplierId) });
         if (!resolved.ok) { await client.query('ROLLBACK'); return fail(res, resolved.error === 'supplier_identity_ambiguous' ? 409 : 400, resolved.error); }
