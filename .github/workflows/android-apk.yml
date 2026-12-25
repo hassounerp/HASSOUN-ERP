@@ -27,6 +27,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install dependencies
         shell: bash
         run: npm install --no-audit --no-fund 2>&1 | tee npm-install.log
