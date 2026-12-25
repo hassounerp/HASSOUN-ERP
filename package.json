@@ -1,7 +1,7 @@
 {
   "name": "hassoun-erp",
   "version": "11.4.0",
-  "description": "HASSOUN ERP 11.4.0 - central ERP for Windows and mobile PWA",
+  "description": "HASSOUN ERP 11.4.0 - centralized ERP with Windows desktop and native Android application",
   "main": "main.js",
   "author": "HASSOUN",
   "license": "UNLICENSED",
@@ -20,11 +20,15 @@
     "migration:prepare": "node scripts/prepare-legacy-import.js",
     "migration:verify": "node scripts/verify-legacy-import.js",
     "test:server": "node --test tests/supplier-reference.test.js tests/server-origin.test.js tests/server-policy.test.js tests/legacy-import.test.js tests/server-validation.test.js tests/inventory.test.js tests/project-costing.test.js tests/accounting.test.js && node --test tests/postgres-connection.test.js",
-    "test:db": "node --test tests/central-backup-db.test.js && node --test tests/accounting-db.test.js && node --test tests/central-sync-db.test.js && node --test tests/worker-db.test.js"
+    "test:db": "node --test tests/central-backup-db.test.js && node --test tests/accounting-db.test.js && node --test tests/central-sync-db.test.js && node --test tests/worker-db.test.js",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android",
+    "android:build": "cd android && gradlew.bat assembleDebug"
   },
   "devDependencies": {
     "electron": "45.7.0",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "@capacitor/cli": "^7.4.3"
   },
   "build": {
     "appId": "com.hassoun.erp",
@@ -86,6 +90,8 @@
     "express-rate-limit": "^8.1.0",
     "pg": "^8.16.3",
     "electron-updater": "^6.6.2",
-    "serverless-http": "^3.2.0"
+    "serverless-http": "^3.2.0",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/android": "^7.4.3"
   }
 }
