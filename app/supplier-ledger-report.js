@@ -64,3 +64,5 @@ statementsPage = function(container) {
     }
   }
 };
+
+if (typeof SES !== 'undefined' && SES && active === 'statements') statementsPage(document.getElementById('content'));
