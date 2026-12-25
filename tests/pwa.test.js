@@ -28,3 +28,12 @@ test('animated startup splash is present, accessible and has a bounded fail-safe
  assert.match(splash,/@keyframes progress/);
  assert.match(splash,/assets\/mark\.png/);
 });
+
+test('refined page motion is subtle and respects reduced-motion preferences',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/@keyframes hsContentEnter/);
+ assert.match(identity,/#content>\.cards>\.stat/);
+ assert.match(identity,/@media\(prefers-reduced-motion:no-preference\)/);
+ assert.match(identity,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(identity,/\.stat:hover\{transform:translateY\(-2px\)/);
+});
