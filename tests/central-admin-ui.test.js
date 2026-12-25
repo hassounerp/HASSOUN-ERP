@@ -124,6 +124,6 @@ test('professional user creation enforces worker-to-craftsman identity binding',
 
 test('delegated user creation UI never offers administrator role', () => {
   assert.match(userAdminPro, /admin\(\)\?\['worker','accountant','storekeeper','hr','viewer'\]/);
-  assert.match(userAdminPro, /role!==SERVER_USER\.role/);
+  assert.match(userAdminPro, /x!=='admin'/);
   assert.match(userAdminPro, /role!=='admin'/);
 });
