@@ -44,7 +44,7 @@ const number = v => Number(v) || 0;
 
 // Records created by a worker or edited by staff carry craftsmanId; rows typed
 // in the office only carry the craftsman's name.
-const OWN = "deleted_at IS NULL AND (payload->>'craftsmanId'=$2 OR (COALESCE(payload->>'craftsmanId','')='' AND payload->>'craftsman'=$3))";
+const OWN = "deleted_at IS NULL AND (payload->>'craftsmanId'=$2 OR (COALESCE(payload->>'craftsmanId','')='' AND payload->>'craftsman'=$3 AND (SELECT count(*) FROM hs_records c WHERE c.collection='craftsmen' AND c.deleted_at IS NULL AND c.payload->>'name'=$3)=1))";
 
 function registerWorkerRoutes(app, { pool, currentSession, checkOrigin, writeLimiter, fail }) {
   async function ownCraftsman(req, res, next) {
