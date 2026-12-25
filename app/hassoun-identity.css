@@ -354,3 +354,12 @@ main,.content{min-width:0;max-width:100%}
   .hs-command:after,.hs-deck-card:before{display:none!important}
   .hs-deck-card:hover{transform:none!important}
 }
+
+/* Functional scene cards: consistent metallic edge accents by operating domain. */
+.hs-labor-card .hs-deck-icon{background:radial-gradient(circle at 35% 25%,#dfe4ec22,#ffffff03);border:1px solid #c7cedb20}
+.hs-finance-card .hs-deck-icon{background:radial-gradient(circle at 35% 25%,#c51a2b26,#ffffff03);border:1px solid #c51a2b35}
+.hs-project-card .hs-deck-icon{background:radial-gradient(circle at 35% 25%,#e0e3e822,#ffffff03);border:1px solid #e0e3e82a}
+.hs-reports-card .hs-deck-icon{background:radial-gradient(circle at 35% 25%,#c51a2b1f,#ffffff03);border:1px solid #c51a2b30}
+@media(prefers-reduced-motion:no-preference){
+ .hs-labor-card .hs-deck-icon svg,.hs-finance-card .hs-deck-icon svg,.hs-project-card .hs-deck-icon svg,.hs-reports-card .hs-deck-icon svg{animation:hsSceneBreath 7s ease-in-out infinite}
+}
