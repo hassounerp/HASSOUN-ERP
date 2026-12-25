@@ -18,7 +18,7 @@ function enhancePasswordFields(){
  cf.closest('.hsua-field').after(tools);
  const toggle=tools.querySelector('#hsuaTogglePw');
  toggle.onclick=()=>{const visible=pw.type==='password';pw.type=visible?'text':'password';cf.type=visible?'text':'password';toggle.textContent=visible?'إخفاء كلمة المرور':'إظهار كلمة المرور'};
- const update=()=>{const v=pw.value;let score=0;if(v.length>=12)score++;if(v.length>=16)score++;if(/[a-z]/.test(v)&&/[A-Z]/.test(v))score++;if(/\\d/.test(v))score++;if(/[^A-Za-z0-9]/.test(v))score++;const labels=['ضعيفة جدًا','ضعيفة','متوسطة','جيدة','قوية','ممتازة'];const bar=tools.querySelector('#hsuaStrengthBar');bar.style.width=(score/5*100)+'%';bar.dataset.level=score;tools.querySelector('#hsuaStrengthText').textContent='قوة كلمة المرور: '+(v?labels[score]:'لم تُقيّم بعد');};
+ const update=()=>{const v=pw.value;let score=0;if(v.length>=12)score++;if(v.length>=16)score++;if(/[a-z]/.test(v)&&/[A-Z]/.test(v))score++;if(/\d/.test(v))score++;if(/[^A-Za-z0-9]/.test(v))score++;const labels=['ضعيفة جدًا','ضعيفة','متوسطة','جيدة','قوية','ممتازة'];const bar=tools.querySelector('#hsuaStrengthBar');bar.style.width=(score/5*100)+'%';bar.dataset.level=score;tools.querySelector('#hsuaStrengthText').textContent='قوة كلمة المرور: '+(v?labels[score]:'لم تُقيّم بعد');};
  pw.addEventListener('input',update);update();
 }
 function polishUserAdminStyles(){
