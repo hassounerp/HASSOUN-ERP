@@ -58,9 +58,9 @@ async function balanceForScope(client, item, warehouse, excludeId) {
     FROM hs_records
     WHERE deleted_at IS NULL
       AND (
-        (collection = 'items' AND payload->>'name' = $1 AND COALESCE(NULLIF(payload->>'warehouse',''),'غير محدد') = $2)
-        OR (collection = 'purchases' AND payload->>'item' = $1 AND payload->>'warehouse' = $2)
-        OR (collection = 'issues' AND payload->>'item' = $1 AND payload->>'warehouse' = $2)
+        (collection = 'items' AND BTRIM(payload->>'name') = BTRIM($1) AND COALESCE(NULLIF(BTRIM(payload->>'warehouse'),''),'غير محدد') = $2)
+        OR (collection = 'purchases' AND BTRIM(payload->>'item') = BTRIM($1) AND COALESCE(NULLIF(BTRIM(payload->>'warehouse'),''),'غير محدد') = $2)
+        OR (collection = 'issues' AND BTRIM(payload->>'item') = BTRIM($1) AND COALESCE(NULLIF(BTRIM(payload->>'warehouse'),''),'غير محدد') = $2)
       )
       AND ($3::uuid IS NULL OR record_id <> $3::uuid)
   `, [item, warehouse, excludeId || null]);
