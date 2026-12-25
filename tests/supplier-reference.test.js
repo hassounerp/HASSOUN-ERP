@@ -8,7 +8,7 @@ const id2 = '22222222-2222-4222-8222-222222222222';
 function clientFor(rows) {
   return { async query(sql, params) {
     if (sql.includes("record_id=$1")) return { rowCount: rows.filter(x => x.id === params[0]).length, rows: rows.filter(x => x.id === params[0]).map(x => ({ record_id: x.id })) };
-    if (sql.includes("payload->>'name'=$1")) return { rowCount: rows.filter(x => x.name === params[0]).length, rows: rows.filter(x => x.name === params[0]).slice(0, 2).map(x => ({ record_id: x.id })) };
+    if (sql.includes("payload->>'name'")) return { rowCount: rows.filter(x => String(x.name).trim().toLowerCase() === String(params[0]).trim().toLowerCase()).length, rows: rows.filter(x => x.name === params[0]).slice(0, 2).map(x => ({ record_id: x.id })) };
     throw new Error('unexpected_query');
   } };
 }
