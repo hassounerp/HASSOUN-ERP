@@ -28,18 +28,21 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v3
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        shell: bash
+        run: npm install --no-audit --no-fund 2>&1 | tee npm-install.log
       - name: Generate Android project when absent
         shell: bash
         run: |
           if [ ! -d android ]; then
-            npx cap add android
+            npx cap add android 2>&1 | tee capacitor-add.log
           fi
       - name: Synchronize native project
-        run: npx cap sync android
+        shell: bash
+        run: npx cap sync android 2>&1 | tee capacitor-sync.log
       - name: Build APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        shell: bash
+        run: ./gradlew --no-daemon assembleDebug 2>&1 | tee ../gradle-build.log
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -47,3 +50,16 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HASSOUN-ERP-Android-diagnostics-${{ github.run_id }}
+          path: |
+            npm-install.log
+            capacitor-add.log
+            capacitor-sync.log
+            gradle-build.log
+            ~/.npm/_logs/*.log
+          if-no-files-found: ignore
+          retention-days: 7
