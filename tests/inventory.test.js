@@ -194,3 +194,28 @@ test('stock balance SQL counts every accepted decimal representation', async () 
   assert.equal(result.ok, true);
   assert.ok(balanceSql.includes("~ '^[[:space:]]*([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?[[:space:]]*$'"));
 });
+
+test('stock balance treats legacy blank warehouses as the unspecified warehouse', async () => {
+  let balanceSql = '';
+  let balanceArgs;
+  const client = { query: async (sql, args) => {
+    if (sql.includes('SELECT COALESCE(SUM(')) {
+      balanceSql = sql;
+      balanceArgs = args;
+      return { rows: [{ available: '7' }] };
+    }
+    return { rows: [] };
+  } };
+  const { lockAndCheckMovement } = require('../server/inventory');
+  const result = await lockAndCheckMovement(client, {
+    collection: 'issues',
+    data: { item: 'Cement', warehouse: 'غير محدد', type: 'صرف لمشروع', qty: 2 },
+    id: null,
+    oldData: null
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(balanceArgs, ['Cement', 'غير محدد', null]);
+  assert.match(balanceSql, /collection = 'purchases'[\\s\\S]*?COALESCE\\(NULLIF\\(BTRIM\\(payload->>'warehouse'\\),''\\),'غير محدد'\\) = \\$2/);
+  assert.match(balanceSql, /collection = 'issues'[\\s\\S]*?COALESCE\\(NULLIF\\(BTRIM\\(payload->>'warehouse'\\),''\\),'غير محدد'\\) = \\$2/);
+  assert.match(balanceSql, /BTRIM\\(payload->>'item'\\) = BTRIM\\(\\$1\\)/);
+});
