@@ -2,8 +2,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { Pool } = require('pg');
+const { normalizeDatabaseUrl } = require('./postgres-connection');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : undefined });
+const pool = new Pool({ connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL), ssl: process.env.PGSSL === 'disable' ? false : undefined });
 (async () => {
   const client = await pool.connect();
   try {
