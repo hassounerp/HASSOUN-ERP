@@ -284,6 +284,7 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
       const name = typeof data.name === 'string' ? data.name.trim() : '';
       if (!name || name.length > 160) { await client.query('ROLLBACK'); return fail(res, 400, 'invalid_supplier_name'); }
       data.name = name;
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_suppliers_name:' || lower(btrim($1))))", [name]);
       const duplicate = await client.query(
         "SELECT 1 FROM hs_records WHERE collection='suppliers' AND deleted_at IS NULL AND lower(btrim(payload->>'name'))=lower(btrim($1)) AND ($2::uuid IS NULL OR record_id<>$2::uuid) LIMIT 1",
         [name, old.rowCount ? id : null]
@@ -298,6 +299,7 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
         if (previous.supplierId) data.supplierId = previous.supplierId;
         else delete data.supplierId; // Never backfill legacy records by matching names.
       } else {
+        if (typeof data.supplier === 'string') data.supplier = data.supplier.trim();
         const resolved = await resolveSupplierReference(client, data, { required: !old.rowCount || Boolean(data.supplierId) || Boolean(previous && previous.supplierId) });
         if (!resolved.ok) { await client.query('ROLLBACK'); return fail(res, resolved.error === 'supplier_identity_ambiguous' ? 409 : 400, resolved.error); }
         if (resolved.supplierId) data.supplierId = resolved.supplierId;
