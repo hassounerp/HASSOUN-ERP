@@ -210,3 +210,35 @@ main,.content{min-width:0;max-width:100%}
  .stat .num{font-size:18px!important;overflow-wrap:anywhere}
  .welcome h2{font-size:19px!important}
 }
+
+/* ---- animated cross-platform startup screen ---- */
+.hs-startup{position:fixed;inset:0;z-index:30000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#321015 0,#171014 38%,#09090b 78%);color:#eee;direction:rtl;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
+.hs-startup.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.hs-startup:before,.hs-startup:after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;filter:blur(75px);opacity:.2;pointer-events:none}
+.hs-startup:before{background:#c90019;top:-260px;right:-110px;animation:hsGlowDrift 8s ease-in-out infinite alternate}
+.hs-startup:after{background:#7d111b;bottom:-310px;left:-120px;animation:hsGlowDrift 10s ease-in-out infinite alternate-reverse}
+.hs-startup-grid{position:absolute;inset:0;opacity:.12;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+.hs-startup-card{position:relative;width:min(620px,calc(100vw - 32px));min-height:310px;padding:38px 48px;border:1px solid #ffffff20;border-radius:22px;background:linear-gradient(145deg,#242126e8,#111114f2);box-shadow:0 28px 90px #000a,inset 0 1px 0 #ffffff12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:23px;animation:hsCardIn .7s cubic-bezier(.2,.8,.2,1) both}
+.hs-startup-brand{display:flex;align-items:center;justify-content:center;gap:23px;direction:ltr}
+.hs-startup-emblem{width:104px;height:104px;display:grid;place-items:center;position:relative;flex:0 0 auto}
+.hs-startup-emblem:before,.hs-startup-emblem:after{content:"";position:absolute;inset:3px;border:1px solid #d51a2b88;border-radius:27px;transform:rotate(45deg);animation:hsRing 12s linear infinite}
+.hs-startup-emblem:after{inset:12px;border-color:#ffffff25;transform:rotate(0);animation:hsRingBack 15s linear infinite}
+.hs-startup-emblem img{width:78px;height:78px;object-fit:contain;position:relative;z-index:1;filter:drop-shadow(0 10px 20px #000b);animation:hsLogoFloat 3.4s ease-in-out infinite}
+.hs-startup-word img{display:block;width:230px;max-width:100%;height:auto;max-height:44px;object-fit:contain}
+.hs-startup-word strong{display:block;margin-top:12px;color:#e8e8e8;font-size:13px;letter-spacing:1px;text-align:left}
+.hs-startup-word small{display:block;margin-top:7px;color:#9d9da3;font-size:11px;letter-spacing:.5px;text-align:left}
+.hs-startup-rule{width:min(420px,100%);height:1px;background:linear-gradient(90deg,transparent,#ffffff35,transparent)}
+.hs-startup-loading{width:min(420px,100%);display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;color:#d5d5d8;font-size:13px}
+.hs-startup-dots{font-style:normal;color:#ef6473;letter-spacing:2px;animation:hsDots 1s steps(4,end) infinite}
+.hs-startup-track{grid-column:1/-1;height:5px;border-radius:10px;background:#ffffff16;overflow:hidden;position:relative}
+.hs-startup-track i{position:absolute;inset:0 auto 0 0;width:34%;border-radius:10px;background:linear-gradient(90deg,#7c0713,#ed2339,#ff9aa4);box-shadow:0 0 18px #e51b37aa;animation:hsProgress 1.65s ease-in-out infinite}
+.hs-startup-foot{position:absolute;bottom:15px;color:#77777f;font-size:9px;letter-spacing:1.3px}
+@keyframes hsCardIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes hsLogoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes hsRing{to{transform:rotate(405deg)}}
+@keyframes hsRingBack{to{transform:rotate(-360deg)}}
+@keyframes hsGlowDrift{to{transform:translate(35px,25px) scale(1.12)}}
+@keyframes hsProgress{0%{left:-38%}100%{left:105%}}
+@keyframes hsDots{0%,25%{opacity:.25}50%{opacity:.65}75%,100%{opacity:1}}
+@media(max-width:520px){.hs-startup-card{width:calc(100vw - 24px);min-height:300px;padding:24px 18px;gap:18px}.hs-startup-brand{flex-direction:column;gap:10px}.hs-startup-emblem{width:88px;height:88px}.hs-startup-emblem img{width:66px;height:66px}.hs-startup-word img{width:190px}.hs-startup-word strong,.hs-startup-word small{text-align:center}.hs-startup-word strong{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.hs-startup *,.hs-startup:before,.hs-startup:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
