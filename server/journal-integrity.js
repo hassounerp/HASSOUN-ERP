@@ -18,6 +18,16 @@ function journalSourceModule(collection) {
     : null;
 }
 
+async function hasSourceJournal(client, collection, recordId) {
+  const moduleName = journalSourceModule(collection);
+  if (!moduleName) return false;
+  const result = await client.query(
+    'SELECT 1 FROM hs_journals WHERE source_module=$1 AND source_record_id=$2 LIMIT 1',
+    [moduleName, recordId]
+  );
+  return result.rowCount > 0;
+}
+
 async function hasPostedSourceJournal(client, collection, recordId) {
   const moduleName = journalSourceModule(collection);
   if (!moduleName) return false;
@@ -43,4 +53,4 @@ function isChequeReturnTransition(previous, next) {
   return true;
 }
 
-module.exports = { SOURCE_MODULE_BY_COLLECTION, journalSourceModule, hasPostedSourceJournal, isChequeReturnTransition };
+module.exports = { SOURCE_MODULE_BY_COLLECTION, journalSourceModule, hasSourceJournal, hasPostedSourceJournal, isChequeReturnTransition };
