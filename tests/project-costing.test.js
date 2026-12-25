@@ -3,6 +3,36 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { computeProjectMaterialCosts } = require('../server/project-costing');
 
+test('same-day material issues respect actual record creation order', () => {
+  const issueBeforePurchase = computeProjectMaterialCosts({
+    purchases: [{
+      date: '2026-12-10', createdAt: '2026-12-10T11:00:00.000Z',
+      item: 'Cement', warehouse: 'Main', qty: 10, price: 100
+    }],
+    issues: [{
+      date: '2026-12-10', createdAt: '2026-12-10T09:00:00.000Z',
+      item: 'Cement', warehouse: 'Main', type: 'صرف لمشروع', project: 'P11', qty: 2
+    }]
+  });
+  assert.equal(issueBeforePurchase.projects[0].unpricedQty, 2);
+  assert.equal(issueBeforePurchase.projects[0].materialCost, 0);
+  assert.equal(issueBeforePurchase.projects[0].complete, false);
+
+  const purchaseBeforeIssue = computeProjectMaterialCosts({
+    purchases: [{
+      date: '2026-12-10', createdAt: '2026-12-10T09:00:00.000Z',
+      item: 'Cement', warehouse: 'Main', qty: 10, price: 100
+    }],
+    issues: [{
+      date: '2026-12-10', createdAt: '2026-12-10T11:00:00.000Z',
+      item: 'Cement', warehouse: 'Main', type: 'صرف لمشروع', project: 'P12', qty: 2
+    }]
+  });
+  assert.equal(purchaseBeforeIssue.projects[0].pricedQty, 2);
+  assert.equal(purchaseBeforeIssue.projects[0].materialCost, 200);
+  assert.equal(purchaseBeforeIssue.projects[0].complete, true);
+});
+
 test('project issues use moving weighted-average purchase cost', () => {
   const result = computeProjectMaterialCosts({
     items: [{ name: 'Cement', warehouse: 'Main', openingQty: 10, openingCost: 100 }],
