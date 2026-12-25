@@ -50,6 +50,10 @@
         throw new SyncError('invalid_server_record');
       }
       const map = collectionMap(name);
+      // A delayed page or retried response must never roll a record back.
+      // The server owns the version sequence; only a strictly newer version applies.
+      const current = map.get(item.id);
+      if (current && item.version <= current.version) return;
       if (item.deletedAt) map.delete(item.id);
       else map.set(item.id, {
         id: item.id,
