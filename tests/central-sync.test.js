@@ -160,3 +160,25 @@ test('pullAll starts collection refreshes concurrently', async () => {
     '/api/v1/records/suppliers'
   ]);
 });
+
+
+test('ignores stale and duplicate versions so delayed pages cannot roll back records', async () => {
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async () => ({
+      records: [
+        { id: id1, data: { name: 'Newest' }, version: 3, cursor: 30 },
+        { id: id1, data: { name: 'Stale' }, version: 2, cursor: 20 },
+        { id: id1, data: {}, version: 1, cursor: 10, deletedAt: '2026-01-01T00:00:00Z' },
+        { id: id1, data: { name: 'Duplicate version' }, version: 3, cursor: 31 }
+      ],
+      nextCursor: 31
+    })
+  });
+
+  await sync.pullCollection('clients');
+  assert.deepEqual(sync.snapshot().clients, [
+    { name: 'Newest', _syncId: id1 }
+  ]);
+  assert.deepEqual(sync.metadata('clients', id1), { version: 3, cursor: 30 });
+});
