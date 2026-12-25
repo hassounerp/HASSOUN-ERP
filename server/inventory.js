@@ -93,7 +93,7 @@ async function lockAndCheckMovement(client, { collection, data, id, oldData }) {
 }
 async function hasActiveItemMovements(client, item, warehouse) {
   const result = await client.query(
-    "SELECT 1 FROM hs_records WHERE deleted_at IS NULL AND collection IN ('purchases','issues') AND payload->>'item'=$1 AND payload->>'warehouse'=$2 LIMIT 1",
+    "SELECT 1 FROM hs_records WHERE deleted_at IS NULL AND collection IN ('purchases','issues') AND payload->>'item'=$1 AND COALESCE(NULLIF(BTRIM(payload->>'warehouse'),''),'غير محدد')=$2 LIMIT 1",
     [String(item || '').trim(), String(warehouse || 'غير محدد').trim()]
   );
   return result.rowCount > 0;
