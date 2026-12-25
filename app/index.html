@@ -20,6 +20,18 @@ main{min-width:0}.top{height:76px;background:#ffffffd9;backdrop-filter:blur(12px
 <link rel="stylesheet" href="hassoun-identity.css"><script src="web-bridge.js"></script><script src="central-sync.js"></script>
 </head>
 <body>
+<div id="hsStartupSplash" class="hs-startup" role="status" aria-live="polite">
+ <div class="hs-startup-grid"></div>
+ <div class="hs-startup-card">
+  <div class="hs-startup-brand">
+   <div class="hs-startup-emblem"><img src="assets/mark.png" alt="HASSOUN ERP"></div>
+   <div class="hs-startup-word"><img src="assets/wordmark.png" alt="HASSOUN ERP"><strong>نظام إدارة موارد الشركة</strong><small>الإصدار 11.4.0</small></div>
+  </div>
+  <div class="hs-startup-rule"></div>
+  <div class="hs-startup-loading"><span>جاري تجهيز مساحة العمل</span><i class="hs-startup-dots">...</i><div class="hs-startup-track"><i></i></div></div>
+  <small class="hs-startup-foot">HASSOUN ERP · SMART BUSINESS MANAGEMENT</small>
+ </div>
+</div>
 <div class="shell">
 <aside class="side" id="side">
  <div class="brand"><div class="logo"><img src="assets/mark.png" alt="HASSOUN ERP"></div><div><b>HASSOUN ERP</b><small>إدارة أذكى .. لنجاح أكبر</small></div></div>
@@ -1256,4 +1268,33 @@ _supplierForm.onsubmit = function(event) {
 };
 navBuild();render();
 </script><script src="supplier-ledger-report.js"></script><script src="user-admin-pro.js"></script><script src="worker-admin.js"></script>
+<script>
+(function installHassounStartupSplash(){
+ const splash=document.getElementById('hsStartupSplash');if(!splash)return;
+ const started=Date.now();let finished=false,observer=null;
+ function appReady(){
+  return !!document.getElementById('loginBox') ||
+   !!document.querySelector('#content .welcome, #content .dashboard, #content [data-app-ready="true"]');
+ }
+ function hide(){
+  if(finished||!appReady())return;
+  const wait=Math.max(0,1250-(Date.now()-started));
+  window.setTimeout(()=>{
+   if(finished)return;finished=true;splash.classList.add('is-hidden');
+   if(observer)observer.disconnect();
+   window.setTimeout(()=>splash.remove(),650);
+  },wait);
+ }
+ observer=new MutationObserver(hide);
+ observer.observe(document.body,{childList:true,subtree:true});
+ hide();
+ window.setTimeout(()=>{
+  if(finished)return;
+  // A startup failure must never trap the user behind the animation.
+  finished=true;splash.classList.add('is-hidden');
+  if(observer)observer.disconnect();
+  window.setTimeout(()=>splash.remove(),650);
+ },15000);
+})();
+</script>
 </body></html>
