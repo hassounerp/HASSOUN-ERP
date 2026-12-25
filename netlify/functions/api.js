@@ -20,5 +20,5 @@ if (deployContext !== 'production' && !stagingPreviewEnabled) {
 } else {
   const serverless = require('serverless-http');
   const app = require('../../server/server');
-  exports.handler = serverless(app);
+  exports.handler = serverless(app, { binary: ['image/*'] });
 }

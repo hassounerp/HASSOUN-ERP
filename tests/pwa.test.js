@@ -13,3 +13,5 @@ test('mobile web layout keeps navigation off-canvas and exposes a menu control',
  assert.match(identity,/\.side\.open\s*\{\s*right:\s*0!important/);
  assert.match(identity,/\.side\s*\{[^}]*right:\s*-290px!important/s);
 });
+
+test('record screens have the HTML escaping helper they call',()=>{assert.match(html,/^function esc\(v\)\{/m);assert.match(html,/if\(AUTH_MODE==='server'\)return;const u=me\(\)/);});

@@ -1,10 +1,10 @@
 'use strict';
 
 function canManageUsers(user) {
-  return !!user && (user.role === 'admin' || user.can_manage_users === true);
+  return !!user && user.role !== 'worker' && (user.role === 'admin' || user.can_manage_users === true);
 }
 function canCreateRole(user, role) {
-  if (!['admin','accountant','storekeeper','hr','viewer'].includes(role)) return false;
+  if (!['admin','accountant','storekeeper','hr','viewer','worker'].includes(role)) return false;
   return !!user && (user.role === 'admin' || (user.can_manage_users === true && role !== 'admin'));
 }
 function canManageTarget(user, target) {

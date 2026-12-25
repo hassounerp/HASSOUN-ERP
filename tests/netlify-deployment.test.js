@@ -41,5 +41,5 @@ test('Netlify production API is enabled and previews require explicit staging op
   assert.match(source, /preview_api_disabled/);
   assert.match(source, /require\('serverless-http'\)/);
   assert.match(source, /require\('\.\.\/\.\.\/server\/server'\)/);
-  assert.match(source, /exports\.handler = serverless\(app\)/);
+  assert.match(source, /exports\.handler = serverless\(app, \{ binary: \['image\/\*'\] \}\)/);
 });

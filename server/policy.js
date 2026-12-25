@@ -4,31 +4,33 @@ const ADMIN_ONLY = new Set(['users', 'audit', 'settings', 'backup']);
 const ROLE_WRITE = {
   admin: ['*'],
   accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts'],
-  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves'],
-  hr: ['craftsmen','labor','employees','attendance','payroll'],
-  viewer: []
+  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves','materialRequests'],
+  hr: ['craftsmen','labor','employees','attendance','payroll','workerPunches','materialRequests'],
+  viewer: [],
+  worker: []
 };
 // Default visibility is least-privilege. Custom per-user permissions can grant
 // additional read/write/delete access explicitly from the admin screen.
 const ROLE_READ = {
   admin: ['*'],
   accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts','suppliers','items'],
-  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves'],
-  hr: ['craftsmen','labor','employees','attendance','payroll'],
-  viewer: ['*']
+  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves','materialRequests'],
+  hr: ['craftsmen','labor','employees','attendance','payroll','workerPunches','materialRequests'],
+  viewer: ['*'],
+  worker: []
 };
 const COLLECTIONS = new Set([
   'clients','projects','projectItems','clientPayments','suppliers','items','purchases','issues',
   'craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments',
   'cheques','equipment','equipmentMoves','supplierPayments','clientCertificates','subcontractCertificates','accounts','transfers','quotations',
-  'boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance'
+  'boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance','workerPunches','materialRequests'
 ]);
 
 function allowedCollection(name) {
   return typeof name === 'string' && COLLECTIONS.has(name);
 }
 function can(user, collection, action) {
-  if (!user || !allowedCollection(collection)) return false;
+  if (!user || user.role === 'worker' || !allowedCollection(collection)) return false;
   if (user.role === 'admin') return true;
   if (ADMIN_ONLY.has(collection)) return false;
   const override = user.permissions && user.permissions[collection];

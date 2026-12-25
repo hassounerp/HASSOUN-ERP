@@ -64,6 +64,7 @@ let centralSyncClient=null;
 const db=()=>{if(typeof AUTH_MODE!=='undefined'&&AUTH_MODE==='server')return centralSnapshot||{};try{return JSON.parse(localStorage.getItem('alikhlas_web_db')||'{}')}catch(e){return {}}};
 function saveDB(x){if(typeof AUTH_MODE!=='undefined'&&AUTH_MODE==='server'){toast('هذه الشاشة غير مفعّل حفظها المركزي بعد');return false}localStorage.setItem('alikhlas_web_db',JSON.stringify(x));persistLocalState();return true}
 function rows(id){return db()[id]||[]}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function escH(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function fmt(v){if(v===undefined||v===null||v==='')return '—';return escH(v)} /* returns HTML-safe text */
 function money(v){return (Number(v)||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م'}
@@ -374,10 +375,13 @@ if(AUTH_MODE==='server'&&SES){
  let startupExpired=false,startupReady=false;
  const startupWatchdog=setTimeout(()=>{if(startupReady)return;startupExpired=true;SERVER_USER=null;centralSyncClient=null;centralSnapshot=null;SES=null;localStorage.removeItem('hs_auth_mode');localStorage.removeItem('hs_server_username');showLogin('انتهت مهلة الاتصال ببيانات الشركة. تحقق من الاتصال وسجّل الدخول مرة أخرى.');},15000);
  (async()=>{try{
+  // scripts that follow this one add collections; wait for them before the first sync
+  if(document.readyState==='loading')await new Promise(done=>document.addEventListener('DOMContentLoaded',done,{once:true}));
   const r=await window.hsFS.apiRequest({path:'/api/v1/auth/me',method:'GET'});
   if(startupExpired)return;
   if(!r||!r.ok||!r.data||!r.data.user)throw new Error('session_invalid');
   SERVER_USER=r.data.user;
+  if(SERVER_USER.role==='worker'){location.replace('worker.html');return}
   await initializeCentralSync();if(startupExpired)return;
   await loadCentralCompanySettings();if(startupExpired)return;
   startupReady=true;clearTimeout(startupWatchdog);navBuild();go('dashboard');bump();
@@ -611,7 +615,7 @@ function csvCell(v){let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s)&&!/^[+-
 try{localStorage.removeItem('alikhlas_prev_db')}catch(e){}
 const _svE=saveDB;saveDB=function(x){try{return _svE(x)}catch(e){toast(e&&e.name==='QuotaExceededError'?'تعذر الحفظ: مساحة التخزين ممتلئة. خذ نسخة احتياطية واحذف بيانات قديمة':'تعذر حفظ البيانات');throw e}};
 let _forcing=false;
-async function forcePw(){const u=me();if(!u||u.h!==ADM.h||_forcing)return;_forcing=true;
+async function forcePw(){if(AUTH_MODE==='server')return;const u=me();if(!u||typeof ADM==='undefined'||u.h!==ADM.h||_forcing)return;_forcing=true;
  try{for(;;){const v=await askModal('تغيير كلمة المرور الافتراضية (مطلوب قبل المتابعة)',[{k:'p',label:'كلمة المرور الجديدة (12 حرفاً على الأقل)',type:'password'},{k:'q',label:'أعد كتابتها',type:'password'}],{noCancel:true});
   if(v.p!==v.q){toast('كلمتا المرور غير متطابقتين');continue}if(v.p.length<12){toast('كلمة المرور قصيرة');continue}
   if(await pbk(v.p,u.s)===u.h){toast('اختر كلمة مرور مختلفة عن الافتراضية');continue}
@@ -622,7 +626,7 @@ const _rd104=render;render=function(){_rd104();if(SES)forcePw()};
 
 /* ===== HASSOUN v10.4: visual identity — login screen (same logic, new look) ===== */
 const APP_VERSION='11.4.0';
-async function enterServer(user){
+async function enterServer(user){if(user&&user.role==='worker'){localStorage.setItem('hs_server_username',user.username);location.replace('worker.html');return}
  if(!user||typeof user.username!=='string'||!ROLES[user.role])throw new Error('invalid_central_user');
  const previousUser=SERVER_USER;SERVER_USER=user;
  try{await initializeCentralSync();await loadCentralCompanySettings()}catch(error){SERVER_USER=previousUser;throw error}
@@ -937,7 +941,7 @@ document.addEventListener('keydown',e=>{
 
 /* ===== Admin-only, review-first legacy snapshot migration ===== */
 let _legacyMigration=null,_legacyMigrationUser=null;
-const LEGACY_COLLECTIONS=new Set(['clients','projects','projectItems','clientPayments','clientCertificates','subcontractCertificates','suppliers','items','purchases','issues','craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments','cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations','boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance']);
+const LEGACY_COLLECTIONS=new Set(['clients','projects','projectItems','clientPayments','clientCertificates','subcontractCertificates','suppliers','items','purchases','issues','craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments','cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations','boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance','workerPunches','materialRequests']);
 function legacyUtf8Bytes(value){return new TextEncoder().encode(value).length}
 function buildLegacyImportBatches(data,snapshotId){
  if(!data||typeof data!=='object'||Array.isArray(data)||! /^[A-Za-z0-9_.:-]{1,100}$/.test(snapshotId))throw new Error('بيانات النسخة أو معرّفها غير صالح');
@@ -1192,4 +1196,5 @@ render=function(){
 };
 
 navBuild();render();
-</script></body></html>
+</script><script src="worker-admin.js"></script>
+</body></html>

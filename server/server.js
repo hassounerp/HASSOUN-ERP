@@ -10,6 +10,7 @@ const { promisify } = require('node:util');
 const { can, allowedCollection, ROLE_READ, ROLE_WRITE } = require('./policy');
 const { validPermissions, isUuid, parseLimit, validateCompanySettings, validateEmployeeProfile } = require('./validation');
 const userManagement = require('./user-management');
+const { registerWorkerRoutes, workerMayAccess } = require('./worker');
 const inventory = require('./inventory');
 const projectCosting = require('./project-costing');
 const { journalSourceModule, hasPostedSourceJournal, isChequeReturnTransition } = require('./journal-integrity');
@@ -48,7 +49,8 @@ app.use('/api/v1/company-settings', express.json({ limit: '3mb', strict: true })
 app.use('/api/v1/admin/restore', express.json({ limit: '5mb', strict: true }));
 app.use(express.json({ limit: '1mb', strict: true }));
 
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
+// Only failed attempts count: a whole company often shares one IP address.
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-7', legacyHeaders: false });
 const writeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
 
 function fail(res, status, code) { return res.status(status).json({ error: code }); }
@@ -77,6 +79,8 @@ async function currentSession(req, res, next) {
     if (!q.rowCount) return fail(res, 401, 'unauthorized');
     req.user = q.rows[0];
     req.sessionToken = token;
+    // Deny by default: a worker account only reaches its own self-service API.
+    if (req.user.role === 'worker' && !workerMayAccess(req.method, req.path)) return fail(res, 403, 'forbidden');
     next();
   } catch (e) { next(e); }
 }
@@ -281,6 +285,13 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
       const stockCheck = await inventory.lockAndCheckMovement(client, { collection, data, id, oldData: old.rowCount ? old.rows[0].payload : null });
       if (!stockCheck.ok) { await client.query('ROLLBACK'); return fail(res, stockCheck.status || 409, stockCheck.error); }
     }
+    if (old.rowCount && ['workerPunches','materialRequests'].includes(collection)) {
+      const previous = old.rows[0].payload;
+      for (const key of ['craftsmanId','inLocation','outLocation']) {
+        if (previous[key] && previous.craftsman === data.craftsman) data[key] = previous[key];
+        else delete data[key];
+      }
+    }
     if (old.rowCount) {
       const hasPostedJournal = await hasPostedSourceJournal(client, collection, id);
       const allowedChequeReturn = collection === 'cheques' &&
@@ -464,12 +475,17 @@ app.post('/api/v1/migration/import', checkOrigin, writeLimiter, currentSession, 
   } finally { if (client) client.release(); }
 });
 
+async function craftsmanExists(id) {
+  if (!isUuid(id)) return false;
+  const q = await pool.query("SELECT 1 FROM hs_records WHERE collection='craftsmen' AND record_id=$1 AND deleted_at IS NULL", [id]);
+  return q.rowCount > 0;
+}
 app.get('/api/v1/users', currentSession, async (req, res, next) => {
   try {
     if (!userManagement.canManageUsers(req.user)) return fail(res, 403, 'forbidden');
     const q = req.user.role === 'admin'
-      ? await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile,created_at FROM hs_users ORDER BY username_norm')
-      : await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile,created_at FROM hs_users WHERE created_by=$1 ORDER BY username_norm', [req.user.id]);
+      ? await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,craftsman_id,employee_profile,created_at FROM hs_users ORDER BY username_norm')
+      : await pool.query('SELECT id,username,role,permissions,is_active,can_manage_users,created_by,craftsman_id,employee_profile,created_at FROM hs_users WHERE created_by=$1 ORDER BY username_norm', [req.user.id]);
     res.json({ users: q.rows });
   } catch (e) { next(e); }
 });
@@ -486,15 +502,20 @@ app.post('/api/v1/users', checkOrigin, writeLimiter, currentSession, async (req,
     if (!userManagement.canCreateRole(req.user, role)) return fail(res, 403, 'forbidden_role');
     if (!validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
     if (!userManagement.permissionsWithinAuthority(req.user, permissions, can, ROLE_READ, ROLE_WRITE)) return fail(res, 403, 'permissions_exceed_manager_scope');
+    let craftsmanId = null;
+    if (role === 'worker') {
+      craftsmanId = req.body.craftsmanId;
+      if (!(await craftsmanExists(craftsmanId))) return fail(res, 400, 'craftsman_required');
+    }
     const salt = crypto.randomBytes(16);
     const hash = await scrypt(password, salt, 64);
     const q = await pool.query(
-      'INSERT INTO hs_users(username,password_salt,password_hash,role,permissions,created_by,employee_profile) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile',
-      [username.trim(),salt,hash,role,permissions,req.user.id,employeeProfile]
+      'INSERT INTO hs_users(username,password_salt,password_hash,role,permissions,created_by,employee_profile,craftsman_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,username,role,permissions,is_active,can_manage_users,created_by,craftsman_id,employee_profile',
+      [username.trim(),salt,hash,role,role === 'worker' ? {} : permissions,req.user.id,employeeProfile,craftsmanId]
     );
     await pool.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_create',{ username: q.rows[0].username, role, delegated: req.user.role !== 'admin' }]);
     res.status(201).json({ user: q.rows[0] });
-  } catch (e) { if (e.code === '23505') return fail(res, 409, 'username_exists'); next(e); }
+  } catch (e) { if (e.code === '23505') return fail(res, 409, e.constraint === 'hs_users_craftsman_uq' ? 'craftsman_already_linked' : 'username_exists'); next(e); }
 });
 app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async (req, res, next) => {
   const client = await pool.connect().catch(next);
@@ -508,7 +529,7 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
       if (!profileResult.ok) return fail(res, 400, profileResult.error);
       employeeProfile = profileResult.profile;
     }
-    if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer'].includes(role)) return fail(res, 400, 'invalid_role');
+    if (role !== undefined && !['admin','accountant','storekeeper','hr','viewer','worker'].includes(role)) return fail(res, 400, 'invalid_role');
     if (permissions !== undefined && !validPermissions(permissions)) return fail(res, 400, 'invalid_permissions');
     if (permissions !== undefined && !userManagement.permissionsWithinAuthority(req.user, permissions, can, ROLE_READ, ROLE_WRITE)) return fail(res, 403, 'permissions_exceed_manager_scope');
     if (isActive !== undefined && typeof isActive !== 'boolean') return fail(res, 400, 'invalid_active');
@@ -516,7 +537,7 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
     if (canManageUsers !== undefined && !userManagement.canGrantUserManager(req.user)) return fail(res, 403, 'forbidden');
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('hs_active_admin_guard'))");
-    const target = await client.query('SELECT id,role,is_active,created_by,can_manage_users,employee_profile FROM hs_users WHERE id=$1 FOR UPDATE', [req.params.id]);
+    const target = await client.query('SELECT id,role,is_active,created_by,can_manage_users,craftsman_id,employee_profile FROM hs_users WHERE id=$1 FOR UPDATE', [req.params.id]);
     if (!target.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'user_not_found'); }
     const current = target.rows[0];
     if (!userManagement.canManageTarget(req.user, current)) { await client.query('ROLLBACK'); return fail(res, 403, 'forbidden'); }
@@ -527,10 +548,16 @@ app.patch('/api/v1/users/:id', checkOrigin, writeLimiter, currentSession, async 
       const others = await client.query("SELECT count(*)::int AS count FROM hs_users WHERE role='admin' AND is_active=true AND id<>$1", [req.params.id]);
       if (others.rows[0].count < 1) { await client.query('ROLLBACK'); return fail(res, 409, 'last_active_admin'); }
     }
+    let nextCraftsman = null;
+    if (nextRole === 'worker') {
+      nextCraftsman = req.body.craftsmanId || current.craftsman_id;
+      if (!(await craftsmanExists(nextCraftsman))) { await client.query('ROLLBACK'); return fail(res, 400, 'craftsman_required'); }
+    }
     const q = await client.query(
-      'UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),can_manage_users=COALESCE($5,can_manage_users),employee_profile=CASE WHEN $7 THEN $6::jsonb ELSE employee_profile END,updated_at=now() WHERE id=$1 RETURNING id,username,role,permissions,is_active,can_manage_users,created_by,employee_profile',
-      [req.params.id, role || null, permissions || null, isActive === undefined ? null : isActive, canManageUsers === undefined ? null : canManageUsers, hasEmployeeProfile ? employeeProfile : null, hasEmployeeProfile]
+      'UPDATE hs_users SET role=COALESCE($2,role),permissions=COALESCE($3,permissions),is_active=COALESCE($4,is_active),can_manage_users=COALESCE($5,can_manage_users),employee_profile=CASE WHEN $7 THEN $6::jsonb ELSE employee_profile END,updated_at=now(),craftsman_id=$8 WHERE id=$1 RETURNING id,username,role,permissions,is_active,can_manage_users,created_by,craftsman_id,employee_profile',
+      [req.params.id, role || null, permissions || null, isActive === undefined ? null : isActive, canManageUsers === undefined ? null : canManageUsers, hasEmployeeProfile ? employeeProfile : null, hasEmployeeProfile, nextCraftsman]
     );
+    if (nextRole === 'worker') await client.query("UPDATE hs_users SET can_manage_users=false,permissions='{}'::jsonb WHERE id=$1", [req.params.id]);
     await client.query('INSERT INTO hs_audit(user_id,action,details) VALUES($1,$2,$3)', [req.user.id,'user_update',{ targetUserId: req.params.id, canManageUsers: canManageUsers === undefined ? null : canManageUsers }]);
     await client.query('COMMIT');
     res.json({ user: q.rows[0] });
@@ -556,6 +583,8 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
   } catch (e) { next(e); }
 });
 
+
+registerWorkerRoutes(app, { pool, currentSession, checkOrigin, writeLimiter, fail });
 
 /* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
 app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next) => {
