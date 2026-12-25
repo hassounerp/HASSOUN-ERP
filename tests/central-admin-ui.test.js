@@ -96,3 +96,11 @@ test('server session recovery never leaves the web content area blank', () => {
   assert.match(html, /startupExpired/);
   assert.match(html, /clearTimeout\(startupWatchdog\)/);
 });
+
+test('professional central user administration script is loaded before worker enhancements', () => {
+  const pro = html.indexOf('<script src="user-admin-pro.js"></script>');
+  const worker = html.indexOf('<script src="worker-admin.js"></script>');
+  assert.ok(pro >= 0, 'professional user administration script must be loaded');
+  assert.ok(worker > pro, 'user administration must initialize before worker page enhancements');
+  assert.match(html, /user-admin-pro\.js/);
+});
