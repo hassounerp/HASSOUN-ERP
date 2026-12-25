@@ -215,7 +215,6 @@ test('stock balance treats legacy blank warehouses as the unspecified warehouse'
   });
   assert.equal(result.ok, true);
   assert.deepEqual(balanceArgs, ['Cement', 'غير محدد', null]);
-  assert.match(balanceSql, /collection = 'purchases'[\\s\\S]*?COALESCE\\(NULLIF\\(BTRIM\\(payload->>'warehouse'\\),''\\),'غير محدد'\\) = \\$2/);
-  assert.match(balanceSql, /collection = 'issues'[\\s\\S]*?COALESCE\\(NULLIF\\(BTRIM\\(payload->>'warehouse'\\),''\\),'غير محدد'\\) = \\$2/);
-  assert.match(balanceSql, /BTRIM\\(payload->>'item'\\) = BTRIM\\(\\$1\\)/);
+  assert.ok(balanceSql.includes("collection = 'purchases' AND BTRIM(payload->>'item') = BTRIM($1) AND COALESCE(NULLIF(BTRIM(payload->>'warehouse'),''),'غير محدد') = $2"));
+  assert.ok(balanceSql.includes("collection = 'issues' AND BTRIM(payload->>'item') = BTRIM($1) AND COALESCE(NULLIF(BTRIM(payload->>'warehouse'),''),'غير محدد') = $2"));
 });
