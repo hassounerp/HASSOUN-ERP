@@ -104,3 +104,26 @@ test('professional central user administration script is loaded before worker en
   assert.ok(worker > pro, 'user administration must initialize before worker page enhancements');
   assert.match(html, /user-admin-pro\.js/);
 });
+
+const userAdminPro = fs.readFileSync(path.join(__dirname, '..', 'app', 'user-admin-pro.js'), 'utf8');
+
+test('professional user creation wizard is wired to the central users API', () => {
+  assert.match(userAdminPro, /window\.centralAddUser=openWizard/);
+  assert.match(userAdminPro, /window\.centralUsersPage=renderUsers/);
+  assert.match(userAdminPro, /centralRequest\('\/api\/v1\/users','POST'/);
+  assert.match(userAdminPro, /st\.password\.length<12/);
+  assert.match(userAdminPro, /st\.password!==st\.confirm/);
+});
+
+test('professional user creation enforces worker-to-craftsman identity binding', () => {
+  assert.match(userAdminPro, /st\.role==='worker'&&!st\.craftsmanId/);
+  assert.match(userAdminPro, /craftsmanId:st\.craftsmanId\|\|undefined/);
+  assert.match(userAdminPro, /permissions:st\.role==='worker'\?\{\}:st\.permissions/);
+  assert.match(userAdminPro, /اختر الصنايعي المرتبط بالحساب/);
+});
+
+test('delegated user creation UI never offers administrator role', () => {
+  assert.match(userAdminPro, /admin\(\)\?\['worker','accountant','storekeeper','hr','viewer'\]/);
+  assert.match(userAdminPro, /role!==SERVER_USER\.role/);
+  assert.match(userAdminPro, /role!=='admin'/);
+});
