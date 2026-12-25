@@ -1,0 +1,13 @@
+{
+  "appId": "com.hassoun.erp",
+  "appName": "HASSOUN ERP",
+  "webDir": "app",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
