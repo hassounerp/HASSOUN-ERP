@@ -11,6 +11,10 @@ test('only admins and explicitly delegated managers can manage central users', (
 test('delegated managers cannot create or promote administrators', () => {
   const manager = { id: 'm1', role: 'hr', can_manage_users: true };
   assert.equal(canCreateRole(manager, 'hr'), true);
+  assert.equal(canCreateRole(manager, 'viewer'), true);
+  assert.equal(canCreateRole(manager, 'worker'), true);
+  assert.equal(canCreateRole(manager, 'accountant'), false);
+  assert.equal(canCreateRole(manager, 'storekeeper'), false);
   assert.equal(canCreateRole(manager, 'admin'), false);
   assert.equal(canCreateRole({ role: 'admin' }, 'admin'), true);
 });
