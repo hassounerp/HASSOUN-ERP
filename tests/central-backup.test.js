@@ -12,7 +12,7 @@ test('central backup exports all business tables without user or session tables 
   assert.equal(backup.createdAt, '2026-12-17T10:00:00.000Z');
   assert.deepEqual(Object.keys(backup.tables), ['records','accounts','accountingPeriods','journals','journalLines','legacyRecordMap','audit','companySettings']);
   assert.equal(calls.length, 8);
-  assert(calls.every(sql => !/hs_users|hs_sessions/.test(sql)));
+  assert(calls.every(sql => !/hs_users|hs_sessions|hs_site_photos/.test(sql)));
   assert.equal(verifyCentralBackup(backup), true);
   const changed = structuredClone(backup);
   changed.tables.records.push({ unexpected: 'tampered' });
