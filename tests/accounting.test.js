@@ -159,6 +159,16 @@ test('subcontractor payment requires explicit liability and cash/bank accounts',
   assert.equal(buildSubcontractorPaymentJournal({ date: '2026-12-16', amount: 10, contractor: '', liabilityAccount: '2100', account: '1000' }).error, 'invalid_subcontractor_payment_contractor');
 });
 
+test('purchase totals use exact decimal quantity multiplication and half-up cent rounding', () => {
+  const result = buildPurchaseJournal({
+    date: '2026-12-16', supplier: 'Supplier', item: 'Material',
+    qty: '1.005', price: '1.00', payment: 'نقدي',
+    purchaseAccount: '1200', account: '1000'
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.journal.lines[0].debit, '1.01');
+});
+
 test('purchase journal maps cash and credit purchases to the selected debit account', () => {
   const cash = buildPurchaseJournal({ date: '2026-12-16', supplier: 'مورد الحديد', invoice: 'P-44', item: 'حديد تسليح', qty: 10, price: '125.50', payment: 'نقدي', purchaseAccount: '1200', account: '1000' });
   assert.equal(cash.ok, true);
