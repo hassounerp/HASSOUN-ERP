@@ -564,11 +564,14 @@ app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next
       if (!can(req.user, collection, 'r')) return fail(res, 403, 'forbidden');
     }
     const q = await pool.query(
-      "SELECT collection,payload FROM hs_records WHERE collection=ANY($1::text[]) AND deleted_at IS NULL",
+      "SELECT collection,payload,created_at FROM hs_records WHERE collection=ANY($1::text[]) AND deleted_at IS NULL",
       [['items', 'purchases', 'issues']]
     );
     const grouped = { items: [], purchases: [], issues: [] };
-    for (const row of q.rows) grouped[row.collection].push(row.payload);
+    for (const row of q.rows) grouped[row.collection].push({
+      ...row.payload,
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at)
+    });
     const report = projectCosting.computeProjectMaterialCosts(grouped);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ...report, generatedAt: new Date().toISOString() });
