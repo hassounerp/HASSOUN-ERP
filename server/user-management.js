@@ -5,7 +5,11 @@ function canManageUsers(user) {
 }
 function canCreateRole(user, role) {
   if (!['admin','accountant','storekeeper','hr','viewer','worker'].includes(role)) return false;
-  return !!user && (user.role === 'admin' || (user.can_manage_users === true && role !== 'admin'));
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  // Delegated managers may create only their own department role, a read-only
+  // viewer, or a worker account. Enforce this on the server, not just in UI.
+  return user.can_manage_users === true && ['viewer', 'worker', user.role].includes(role) && user.role !== 'worker';
 }
 function canManageTarget(user, target) {
   if (!user || !target) return false;
