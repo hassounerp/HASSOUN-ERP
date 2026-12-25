@@ -74,7 +74,14 @@ function registerWorkerRoutes(app, { pool, currentSession, checkOrigin, writeLim
         own('labor', craftsman),
         own('workerPunches', craftsman),
         own('materialRequests', craftsman),
-        pool.query("SELECT record_id,payload FROM hs_records WHERE collection='tasks' AND deleted_at IS NULL AND payload->>'responsible'=$1 ORDER BY COALESCE(payload->>'due','') LIMIT 100", [name]),
+        pool.query(
+          "SELECT record_id,payload FROM hs_records WHERE collection='tasks' AND deleted_at IS NULL AND (" +
+          "payload->>'responsibleId'=$1 OR payload->>'craftsmanId'=$1 OR (" +
+          "COALESCE(payload->>'responsibleId','')='' AND COALESCE(payload->>'craftsmanId','')='' AND " +
+          "payload->>'responsible'=$2 AND (SELECT count(*) FROM hs_records c WHERE c.collection='craftsmen' AND c.deleted_at IS NULL AND c.payload->>'name'=$2)=1" +
+          ")) ORDER BY COALESCE(payload->>'due','') LIMIT 100",
+          [craftsman.id, name]
+        ),
         pool.query("SELECT payload->>'name' AS name FROM hs_records WHERE collection='projects' AND deleted_at IS NULL AND COALESCE(payload->>'name','')<>'' ORDER BY 1 LIMIT 300"),
         pool.query("SELECT id,COALESCE(NULLIF(employee_profile->>'fullName',''),username) AS name,COALESCE(employee_profile->>'jobTitle','') AS title FROM hs_users WHERE is_active AND role<>'worker' ORDER BY 2 LIMIT 100"),
         pool.query('SELECT settings FROM hs_company_settings WHERE singleton_id=1')
