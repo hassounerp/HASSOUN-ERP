@@ -20,7 +20,7 @@ async function resolveSupplierReference(client, data, { required = false } = {})
   const name = typeof data.supplier === 'string' ? data.supplier.trim() : '';
   if (!name) return { ok: false, error: 'invalid_supplier_name' };
   const matches = await client.query(
-    "SELECT record_id FROM hs_records WHERE collection='suppliers' AND deleted_at IS NULL AND payload->>'name'=$1 ORDER BY record_id LIMIT 2",
+    "SELECT record_id FROM hs_records WHERE collection='suppliers' AND deleted_at IS NULL AND lower(btrim(payload->>'name'))=lower(btrim($1)) ORDER BY record_id LIMIT 2",
     [name]
   );
   if (!matches.rowCount) return { ok: false, error: 'supplier_not_found' };
