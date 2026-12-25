@@ -242,3 +242,35 @@ main,.content{min-width:0;max-width:100%}
 @keyframes hsDots{0%,25%{opacity:.25}50%{opacity:.65}75%,100%{opacity:1}}
 @media(max-width:520px){.hs-startup-card{width:calc(100vw - 24px);min-height:300px;padding:24px 18px;gap:18px}.hs-startup-brand{flex-direction:column;gap:10px}.hs-startup-emblem{width:88px;height:88px}.hs-startup-emblem img{width:66px;height:66px}.hs-startup-word img{width:190px}.hs-startup-word strong,.hs-startup-word small{text-align:center}.hs-startup-word strong{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.hs-startup *,.hs-startup:before,.hs-startup:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+
+
+/* ---- refined motion system: page entry, dashboard cards and tactile controls ---- */
+@keyframes hsContentEnter{
+ from{opacity:0;transform:translateY(9px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes hsCardEnter{
+ from{opacity:0;transform:translateY(12px) scale(.985)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #content>.welcome,#content>.cards,#content>.pagegrid,#content>.hsCharts,
+ #content>.panel,#content>.toolbar{
+  animation:hsContentEnter .32s cubic-bezier(.2,.75,.25,1) both;
+ }
+ #content>.cards>.stat{animation:hsCardEnter .38s cubic-bezier(.2,.75,.25,1) both}
+ #content>.cards>.stat:nth-child(2){animation-delay:35ms}
+ #content>.cards>.stat:nth-child(3){animation-delay:70ms}
+ #content>.cards>.stat:nth-child(4){animation-delay:105ms}
+ .stat,.panel,.quick button,.btn,.nav button{
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease,background-color .18s ease;
+ }
+ .stat:hover{transform:translateY(-2px);box-shadow:0 15px 36px rgba(0,0,0,.52)}
+ .quick button:hover{transform:translateY(-2px)}
+ .btn:active,.nav button:active,.quick button:active{transform:scale(.985)}
+}
+@media(prefers-reduced-motion:reduce){
+ #content>.welcome,#content>.cards,#content>.pagegrid,#content>.hsCharts,
+ #content>.panel,#content>.toolbar,#content>.cards>.stat{animation:none!important}
+ .stat,.panel,.quick button,.btn,.nav button{transition:none!important}
+}
