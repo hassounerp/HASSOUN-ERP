@@ -37,3 +37,15 @@ test('refined page motion is subtle and respects reduced-motion preferences',()=
  assert.match(identity,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(identity,/\.stat:hover\{transform:translateY\(-2px\)/);
 });
+
+test('3D operations command center is part of the live dashboard and respects reduced motion',()=>{
+ assert.match(html,/class="hs-command"/);
+ assert.match(html,/class="hs-isometric"/);
+ assert.match(html,/class="hs-warehouse"/);
+ assert.match(html,/class="hs-truck"/);
+ assert.match(html,/class="hs-forklift"/);
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/@keyframes hsWarehouseFloat/);
+ assert.match(identity,/@keyframes hsPaperFloat/);
+ assert.match(identity,/@media\(prefers-reduced-motion:reduce\)\{\.hs-orbit-b/);
+});
