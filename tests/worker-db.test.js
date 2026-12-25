@@ -63,6 +63,19 @@ test('craftsman accounts work end to end and are isolated', async () => {
     const other = (await call(o, 'GET', '/api/v1/worker/home')).body;
     assert.equal(other.requests.length + other.punches.length, 0);
 
+    // Legacy office records that contain only a craftsman name are ambiguous
+    // when two active craftsmen share that name; neither worker may see them.
+    const sharedName = 'shared-' + tag;
+    const sharedA = await record('craftsmen', { name: sharedName });
+    const sharedB = await record('craftsmen', { name: sharedName });
+    await record('labor', { date: '2026-01-03', craftsman: sharedName, days: 7, rate: 1000, paid: 0 });
+    assert.equal((await user('shared-a-' + tag, sharedA)).status, 201);
+    assert.equal((await user('shared-b-' + tag, sharedB)).status, 201);
+    const sharedAHome = (await call(await login('shared-a-' + tag), 'GET', '/api/v1/worker/home')).body;
+    const sharedBHome = (await call(await login('shared-b-' + tag), 'GET', '/api/v1/worker/home')).body;
+    assert.equal(sharedAHome.pay.rows.length, 0);
+    assert.equal(sharedBHome.pay.rows.length, 0);
+
     const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
     assert.equal((await call(a, 'POST', '/api/v1/worker/photos', { image: 'data:image/jpeg;base64,aGVsbG8=' })).body.error, 'invalid_image');
     assert.equal((await call(a, 'POST', '/api/v1/worker/photos', { image: jpeg, caption: tag })).status, 201);
