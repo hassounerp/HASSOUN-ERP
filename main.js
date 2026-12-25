@@ -305,7 +305,7 @@ function createSplash() {
   try {
     splash = new BrowserWindow({
       width: 640, height: 360, frame: false, resizable: false, movable: false, show: false, alwaysOnTop: true,
-      skipTaskbar: true, center: true, backgroundColor: '#121212',
+      skipTaskbar: true, center: true, backgroundColor: '#09090b',
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
     splash.loadFile(path.join(__dirname, 'app', 'splash.html'), { query: { v: app.getVersion() } });
