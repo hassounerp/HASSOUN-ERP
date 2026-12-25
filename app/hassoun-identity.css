@@ -298,3 +298,59 @@ main,.content{min-width:0;max-width:100%}
 @media(max-width:560px){.hs-operations-deck{padding:13px 10px}.hs-deck-grid{grid-template-columns:1fr;gap:8px}.hs-deck-card{padding:10px}.hs-deck-heading{align-items:start;flex-direction:column;gap:8px}.hs-deck-text b{font-size:12px}.hs-deck-text strong{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.hs-deck-card,.hs-deck-icon svg,.hs-deck-arrow{transition:none!important}.hs-deck-card:hover{transform:none}}
 @media print{.hs-operations-deck{break-inside:avoid;box-shadow:none}}
+
+
+/* ---- Cinematic industrial motion layer (additive; preserves HASSOUN palette) ---- */
+@keyframes hsCinematicReveal{
+  0%{opacity:0;transform:translateY(16px) scale(.992);filter:blur(3px)}
+  100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+}
+@keyframes hsLightSweep{
+  0%{transform:translateX(125%) skewX(-18deg);opacity:0}
+  18%{opacity:.42}
+  62%{opacity:.12}
+  100%{transform:translateX(-155%) skewX(-18deg);opacity:0}
+}
+@keyframes hsSceneBreath{
+  0%,100%{filter:drop-shadow(0 16px 15px #0006) saturate(1)}
+  50%{filter:drop-shadow(0 22px 20px #0009) saturate(1.08)}
+}
+@keyframes hsRedPulse{
+  0%,100%{box-shadow:0 0 0 1px #c51a2b22,inset 0 1px #ffffff0a}
+  50%{box-shadow:0 0 0 1px #c51a2b66,0 0 24px #c51a2b18,inset 0 1px #ffffff16}
+}
+@media(prefers-reduced-motion:no-preference){
+  .hs-command{
+    perspective:1200px;
+    animation:hsCinematicReveal .72s cubic-bezier(.18,.72,.2,1) both;
+  }
+  .hs-command:after{
+    content:"";position:absolute;z-index:1;top:-30%;bottom:-30%;left:-55%;width:28%;
+    pointer-events:none;background:linear-gradient(90deg,transparent,#ffffff10 48%,#c51a2b20 54%,transparent);
+    animation:hsLightSweep 7.5s ease-in-out 1.1s infinite;
+  }
+  .hs-isometric svg{animation:hsSceneBreath 8s ease-in-out infinite}
+  .hs-operations-deck{animation:hsCinematicReveal .62s cubic-bezier(.18,.72,.2,1) .12s both}
+  .hs-deck-card{position:relative;overflow:hidden;transform-style:preserve-3d}
+  .hs-deck-card:before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:linear-gradient(115deg,transparent 25%,#ffffff0d 48%,#c51a2b12 54%,transparent 72%);
+    transform:translateX(110%);transition:transform .7s ease,opacity .25s ease;
+  }
+  .hs-deck-card:hover:before,.hs-deck-card:focus-visible:before{opacity:1;transform:translateX(-110%)}
+  .hs-deck-card:hover{transform:translateY(-5px) perspective(700px) rotateX(1.2deg);animation:hsRedPulse 2.4s ease-in-out infinite}
+  .hs-deck-card:nth-child(4n+1){animation-delay:30ms}
+  .hs-deck-card:nth-child(4n+2){animation-delay:70ms}
+  .hs-deck-card:nth-child(4n+3){animation-delay:110ms}
+  .hs-deck-card:nth-child(4n){animation-delay:150ms}
+  .hs-deck-icon svg{transform-style:preserve-3d}
+}
+@media(max-width:560px){
+  .hs-command:after{animation-duration:10s;opacity:.6}
+  .hs-isometric svg{animation-duration:10s}
+}
+@media(prefers-reduced-motion:reduce){
+  .hs-command,.hs-operations-deck,.hs-isometric svg,.hs-deck-card:hover{animation:none!important;filter:none!important}
+  .hs-command:after,.hs-deck-card:before{display:none!important}
+  .hs-deck-card:hover{transform:none!important}
+}
