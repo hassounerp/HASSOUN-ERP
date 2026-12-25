@@ -30,6 +30,10 @@ jobs:
       - name: Install dependencies
         shell: bash
         run: npm install --no-audit --no-fund 2>&1 | tee npm-install.log
+      - name: Point the app at the company server
+        env:
+          HS_SERVER_URL: ${{ vars.HS_SERVER_URL }}
+        run: node scripts/configure-android.js
       - name: Generate Android project when absent
         shell: bash
         run: |

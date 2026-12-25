@@ -32,3 +32,8 @@
 
 ## البناء
 يعمل workflow باسم **HASSOUN ERP Android APK** من GitHub Actions. الناتج الحالي APK تجريبي Debug، وليس نسخة Release موقعة. بعد نجاح تشغيل workflow يمكن تنزيله من Artifacts الخاصة بتشغيل GitHub Actions.
+
+## تحديث: ربط التطبيق بالسيرفر
+التطبيق يفتح عنوان سيرفر الشركة مباشرة (يعمل بالإنترنت فقط). قبل البناء:
+GitHub ← Settings ← Secrets and variables ← Actions ← Variables ← أضف `HS_SERVER_URL` بقيمة عنوان البرنامج (https).
+بدون هذا المتغير يتوقف البناء برسالة واضحة. العمل دون إنترنت (البنود 2 و3) لم يُنفذ بعد.
