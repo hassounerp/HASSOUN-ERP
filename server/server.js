@@ -1389,6 +1389,73 @@ app.post('/api/v1/accounting/journals/:id/reverse', checkOrigin, writeLimiter, c
   }finally{if(client)client.release()}
 });
 
+app.get('/api/v1/accounting/reports/supplier-ledger', currentSession, async (req, res, next) => {
+  try {
+    if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
+    const fromDate = req.query.from;
+    const toDate = req.query.to;
+    if (!accounting.validDate(fromDate) || !accounting.validDate(toDate) || fromDate > toDate) {
+      return fail(res, 400, 'invalid_report_date_range');
+    }
+    const q = await pool.query(`
+      WITH source_moves AS (
+        SELECT
+          lower(btrim(r.payload->>'supplier')) AS supplier_key,
+          btrim(r.payload->>'supplier') AS supplier,
+          j.journal_date,
+          CASE WHEN j.source_module='purchases' THEN j.total ELSE 0::numeric END AS purchases,
+          CASE WHEN j.source_module='supplier_payments' THEN j.total ELSE 0::numeric END AS payments
+        FROM hs_journals j
+        JOIN hs_records r ON r.record_id=j.source_record_id
+          AND r.collection=CASE WHEN j.source_module='purchases' THEN 'purchases' ELSE 'supplierPayments' END
+        WHERE j.status='posted'
+          AND j.source_module IN ('purchases','supplier_payments')
+          AND btrim(COALESCE(r.payload->>'supplier','')) <> ''
+          AND (j.source_module<>'purchases' OR r.payload->>'payment'='آجل')
+          AND j.journal_date <= $2
+      ),
+      supplier_totals AS (
+        SELECT supplier_key, min(supplier) AS supplier,
+          COALESCE(sum(purchases) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_purchases,
+          COALESCE(sum(payments) FILTER (WHERE journal_date < $1),0)::numeric(18,2)::text AS opening_payments,
+          COALESCE(sum(purchases) FILTER (WHERE journal_date BETWEEN $1 AND $2),0)::numeric(18,2)::text AS period_purchases,
+          COALESCE(sum(payments) FILTER (WHERE journal_date BETWEEN $1 AND $2),0)::numeric(18,2)::text AS period_payments,
+          COALESCE(sum(purchases-payments),0)::numeric(18,2)::text AS closing_balance
+        FROM source_moves GROUP BY supplier_key
+      ),
+      control AS (
+        SELECT
+          COALESCE(sum(l.credit-l.debit) FILTER (WHERE j.journal_date < $1),0)::numeric(18,2)::text AS opening_balance,
+          COALESCE(sum(l.credit-l.debit) FILTER (WHERE j.journal_date BETWEEN $1 AND $2),0)::numeric(18,2)::text AS period_movement,
+          COALESCE(sum(l.credit-l.debit),0)::numeric(18,2)::text AS closing_balance
+        FROM hs_journal_lines l
+        JOIN hs_journals j ON j.id=l.journal_id AND j.status='posted'
+        WHERE l.account_code='2000' AND j.journal_date <= $2
+      )
+      SELECT
+        COALESCE((SELECT json_agg(row_to_json(s) ORDER BY s.supplier) FROM supplier_totals s),'[]'::json) AS suppliers,
+        (SELECT row_to_json(c) FROM control c) AS control,
+        COALESCE((SELECT sum(closing_balance::numeric) FROM supplier_totals),0)::numeric(18,2)::text AS attributed_closing_balance
+    `, [fromDate, toDate]);
+    const result = q.rows[0];
+    const control = result.control || { opening_balance: '0.00', period_movement: '0.00', closing_balance: '0.00' };
+    const attributed = Number(result.attributed_closing_balance);
+    const controlClosing = Number(control.closing_balance);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      from: fromDate, to: toDate, controlAccount: '2000',
+      suppliers: result.suppliers,
+      control,
+      reconciliation: {
+        attributedClosingBalance: result.attributed_closing_balance,
+        unallocatedControlBalance: (controlClosing - attributed).toFixed(2),
+        reconciled: Math.abs(controlClosing - attributed) < 0.005
+      },
+      basis: 'Posted source journals only; credit purchases and supplier payments are attributed by source record supplier. Manual or unattributed postings remain in the control-account difference.'
+    });
+  } catch (e) { next(e); }
+});
+
 app.get('/api/v1/accounting/reports/trial-balance', currentSession, async (req, res, next) => {
   try {
     if (!canAccount(req, 'r')) return fail(res, 403, 'forbidden');
