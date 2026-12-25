@@ -32,6 +32,7 @@ test('craftsman accounts work end to end and are isolated', async () => {
     const omar = await record('craftsmen', { name: 'omar-' + tag });
     await record('labor', { date: '2026-01-02', craftsman: 'ali-' + tag, days: 2, rate: 300, extra: 50, paid: 700 });
     await record('labor', { date: '2026-01-02', craftsman: 'omar-' + tag, days: 9, rate: 900, paid: 0 });
+    await record('tasks', { task: 'task-for-ali-' + tag, responsible: 'ali-' + tag, status: 'new' });
     const user = (username, craftsmanId) => call(admin, 'POST', '/api/v1/users', { username, password, role: 'worker', craftsmanId });
     assert.equal((await user('nolink-' + tag)).body.error, 'craftsman_required');
     assert.equal((await user('ali-' + tag, ali)).status, 201);
@@ -46,6 +47,7 @@ test('craftsman accounts work end to end and are isolated', async () => {
     assert.equal(home.pay.earned, 650);
     assert.equal(home.pay.balance, -50);
     assert.equal(home.pay.rows.length, 1);
+    assert.deepEqual(home.tasks.map(t => t.task), ['task-for-ali-' + tag]);
 
     assert.equal((await call(a, 'POST', '/api/v1/worker/punch', { type: 'out' })).body.error, 'no_open_check_in');
     assert.equal((await call(a, 'POST', '/api/v1/worker/punch', { type: 'in', location: { lat: 30, lng: 31 } })).status, 201);
@@ -69,12 +71,17 @@ test('craftsman accounts work end to end and are isolated', async () => {
     const sharedA = await record('craftsmen', { name: sharedName });
     const sharedB = await record('craftsmen', { name: sharedName });
     await record('labor', { date: '2026-01-03', craftsman: sharedName, days: 7, rate: 1000, paid: 0 });
+    await record('tasks', { task: 'legacy-shared-task-' + tag, responsible: sharedName });
+    await record('tasks', { task: 'identity-task-a-' + tag, responsible: sharedName, craftsmanId: sharedA });
+    await record('tasks', { task: 'identity-task-b-' + tag, responsible: sharedName, craftsmanId: sharedB });
     assert.equal((await user('shared-a-' + tag, sharedA)).status, 201);
     assert.equal((await user('shared-b-' + tag, sharedB)).status, 201);
     const sharedAHome = (await call(await login('shared-a-' + tag), 'GET', '/api/v1/worker/home')).body;
     const sharedBHome = (await call(await login('shared-b-' + tag), 'GET', '/api/v1/worker/home')).body;
     assert.equal(sharedAHome.pay.rows.length, 0);
     assert.equal(sharedBHome.pay.rows.length, 0);
+    assert.deepEqual(sharedAHome.tasks.map(t => t.task), ['identity-task-a-' + tag]);
+    assert.deepEqual(sharedBHome.tasks.map(t => t.task), ['identity-task-b-' + tag]);
 
     const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
     assert.equal((await call(a, 'POST', '/api/v1/worker/photos', { image: 'data:image/jpeg;base64,aGVsbG8=' })).body.error, 'invalid_image');
