@@ -38,7 +38,7 @@ main{min-width:0}.top{height:76px;background:#ffffffd9;backdrop-filter:blur(12px
  <div class="navlabel">القائمة الرئيسية</div><nav class="nav" id="nav"></nav>
  <div class="sidefoot">HASSOUN ERP — نظام إدارة أعمال المقاولات<br>البيانات تُحمّل من خادم الشركة بعد تسجيل الدخول</div>
 </aside>
-<main><header class="top"><div style="display:flex;align-items:center;gap:12px"><button class="btn secondary mobilemenu" onclick="toggleSide()">☰</button><img class="hd-mark" src="assets/mark.png" alt=""><div><h1 id="pageTitle">HASSOUN ERP</h1><small id="today"></small></div></div><div class="topright"><img class="hd-word" src="assets/wordmark.png" alt="HASSOUN ERP"><button class="btn secondary small" onclick="openGlobalSearch()" title="بحث شامل (Ctrl+K)">⌕ بحث شامل</button><button class="btn secondary small" onclick="backup()">⬇ نسخة احتياطية</button><div class="avatar" title="المستخدم المحلي">H</div></div></header>
+<main><header class="top"><div style="display:flex;align-items:center;gap:12px"><button class="btn secondary mobilemenu" onclick="toggleSide()">☰</button><img class="hd-mark" src="assets/mark.png" alt=""><div><h1 id="pageTitle">HASSOUN ERP</h1><small id="today"></small></div></div><div class="topright"><img class="hd-word" src="assets/wordmark.png" alt="HASSOUN ERP"><span id="centralConnectionState" class="hs-connection" data-state="checking" role="status" aria-live="polite">جارٍ فحص الاتصال</span><button class="btn secondary small" onclick="openGlobalSearch()" title="بحث شامل (Ctrl+K)">⌕ بحث شامل</button><button class="btn secondary small" onclick="backup()">⬇ نسخة احتياطية</button><div class="avatar" title="المستخدم المحلي">H</div></div></header>
 <section class="content" id="content"></section></main></div>
 <div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><h3 id="modalTitle">إضافة سجل</h3><button class="x" onclick="closeModal()">✕</button></div><form id="recordForm"><div class="formgrid" id="formFields"></div><div class="modalfoot"><button type="button" class="btn secondary" onclick="closeModal()">إلغاء</button><button class="btn" type="submit">حفظ البيانات</button></div></form></div></div>
 <div class="toast" id="toast"></div>
@@ -405,11 +405,19 @@ let SERVER_USER=null;let AUTH_MODE='server';let SES=localStorage.getItem('hs_ser
 let centralCompanySettings={};
 const CENTRAL_COLLECTIONS=['clients','projects','projectItems','clientPayments','clientCertificates','subcontractCertificates','suppliers','items','purchases','issues','craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments','cheques','equipment','equipmentMoves','supplierPayments','accounts','transfers','quotations','boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance'];
 function centralRequest(path,method,body,options){return window.hsFS.apiRequest({path,method,body,ifMatch:options&&options.ifMatch}).then(result=>{if(!result||!result.ok){const error=new Error(result&&result.error||'api_request_failed');error.status=result&&result.status||0;throw error}return result.data})}
-async function initializeCentralSync(){if(!window.HassounCentralSync)throw new Error('central_sync_module_missing');const permittedCollections=CENTRAL_COLLECTIONS.filter(name=>can(name,'r'));const client=window.HassounCentralSync.createCentralSync({collections:permittedCollections,request:centralRequest});const snapshot=await client.pullAll();for(const name of CENTRAL_COLLECTIONS)if(!Object.prototype.hasOwnProperty.call(snapshot,name))snapshot[name]=[];centralSyncClient=client;centralSnapshot=snapshot;return snapshot}
+async function initializeCentralSync(){if(!window.HassounCentralSync)throw new Error('central_sync_module_missing');const permittedCollections=CENTRAL_COLLECTIONS.filter(name=>can(name,'r'));const client=window.HassounCentralSync.createCentralSync({collections:permittedCollections,request:centralRequest});const snapshot=await client.pullAll();for(const name of CENTRAL_COLLECTIONS)if(!Object.prototype.hasOwnProperty.call(snapshot,name))snapshot[name]=[];centralSyncClient=client;centralSnapshot=snapshot;setCentralConnectionState('online','متصل · تمت المزامنة');return snapshot}
 async function loadCentralCompanySettings(){const data=await centralRequest('/api/v1/company-settings','GET');centralCompanySettings=data&&data.settings&&typeof data.settings==='object'?data.settings:{};applyBrand();return centralCompanySettings}
+function setCentralConnectionState(state,label){
+ const el=document.getElementById('centralConnectionState');if(!el)return;
+ el.dataset.state=state;el.textContent=label;
+ el.title=state==='online'?'الاتصال بالخادم المركزي يعمل':state==='offline'?'لا يوجد اتصال بالإنترنت؛ البيانات المركزية قد لا تكون متاحة':'الاتصال بالخادم يحتاج إلى مراجعة';
+}
+if(!navigator.onLine)setCentralConnectionState('offline','غير متصل');
+window.addEventListener('offline',()=>setCentralConnectionState('offline','غير متصل · وضع القراءة غير مضمون'));
+window.addEventListener('online',()=>{setCentralConnectionState('checking','جارٍ إعادة الاتصال');refreshCentralData()});
 let centralRefreshTimer=null,centralRefreshBusy=false,centralRefreshErrorShown=false;
 async function refreshCentralData(){
- if(AUTH_MODE!=='server'||!centralSyncClient||centralRefreshBusy||document.hidden||!navigator.onLine)return;
+ if(AUTH_MODE!=='server'||!centralSyncClient||centralRefreshBusy||document.hidden)return;\n if(!navigator.onLine){setCentralConnectionState('offline','غير متصل');return;}\n setCentralConnectionState('checking','جارٍ تحديث البيانات');
  centralRefreshBusy=true;
  try{
   const identity=await centralRequest('/api/v1/auth/me','GET');
@@ -425,7 +433,7 @@ async function refreshCentralData(){
   if(JSON.stringify(next)!==before&&!document.getElementById('overlay')?.classList.contains('show')&&SES)render();
  }catch(error){
   if(error&&error.status===401){stopCentralRefresh();await logout('انتهت جلسة الخادم؛ سجل الدخول مرة أخرى')}
-  else if(!centralRefreshErrorShown){centralRefreshErrorShown=true;console.warn('Central refresh failed; will retry automatically',error)}
+  else {setCentralConnectionState('warning','تعذر الاتصال بالخادم');if(!centralRefreshErrorShown){centralRefreshErrorShown=true;console.warn('Central refresh failed; will retry automatically',error)}}
  }finally{centralRefreshBusy=false}
 }
 function startCentralRefresh(){
