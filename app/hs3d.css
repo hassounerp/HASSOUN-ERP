@@ -46,3 +46,21 @@ body.hsw-lock{overflow:hidden}
 .hs-command.has-world>.hs-isometric{display:none!important}
 .hs-command.has-world{display:block!important;min-height:0!important}
 @media(max-width:800px){.hsw-view{height:68vh;min-height:420px}.hsw-label{padding:4px 8px}.hsw-label span{font-size:10px}.hsw-label b{font-size:11px}}
+
+/* Cinematic interaction layer for the live company world */
+.hsw-view{isolation:isolate}
+.hsw-view::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 42%,rgba(4,6,12,.34) 100%),linear-gradient(115deg,rgba(255,44,67,.055),transparent 38%,rgba(63,145,255,.045));}
+.hsw-view::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border:1px solid rgba(255,255,255,.07);border-radius:inherit;box-shadow:inset 0 0 65px rgba(3,6,14,.22)}
+.hsw-top,.hsw-labels,.hsw-info,.hsw-hint{z-index:2}
+.hsw-top button{transition:transform .2s ease,border-color .2s ease,background .2s ease}
+.hsw-top button:hover{transform:translateY(-2px);border-color:rgba(255,80,105,.7);background:rgba(70,25,38,.92)}
+.hsw-top button:focus-visible,.hsw-label:focus-visible,.hsw-chips button:focus-visible,.hsw-info button:focus-visible{outline:2px solid #ffd27a;outline-offset:3px}
+.hsw-view>canvas:focus-visible{outline:2px solid #ffd27a;outline-offset:-4px}
+.hsw-hint{position:absolute;bottom:12px;inset-inline-end:12px;max-width:calc(100% - 340px);padding:8px 12px;border:1px solid rgba(255,255,255,.1);border-radius:20px;background:rgba(13,16,24,.68);color:#aebbd0;font-size:11px;backdrop-filter:blur(8px);pointer-events:none}
+.hsw-label{transition:background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.hsw-label:hover{background:rgba(70,25,38,.94);border-color:rgba(255,90,115,.8);box-shadow:0 0 22px rgba(255,45,70,.24)}
+.hsw-info{box-shadow:0 18px 55px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07)}
+.hsw-chips button{transition:transform .18s ease,border-color .18s ease}
+.hsw-chips button:hover{transform:translateY(-2px);border-color:rgba(255,80,105,.65)}
+@media(max-width:800px){.hsw-hint{max-width:calc(100% - 24px);bottom:8px;inset-inline-end:8px;font-size:10px;padding:6px 9px}.hsw-info{bottom:42px}}
+@media(prefers-reduced-motion:reduce){.hsw-top button,.hsw-label,.hsw-chips button{transition:none}.hsw-top button:hover,.hsw-chips button:hover{transform:none}}
