@@ -208,10 +208,10 @@ function build(m,tick){
 let world=null;
 function create(){
  const el=document.createElement('section');el.className='hsw';el.setAttribute('aria-label','مجسم الشركة الحي');
- el.innerHTML='<div class="hsw-view"><div class="hsw-labels"></div><div class="hsw-top"><span class="hsw-live">● مباشر من بياناتك</span><button type="button" data-a="demo">عرض تجريبي</button><button type="button" data-a="full">⛶ تكبير</button></div><div class="hsw-info" hidden></div></div><div class="hsw-chips"></div>';
+ el.innerHTML='<div class="hsw-view"><div class="hsw-labels"></div><div class="hsw-top"><span class="hsw-live">● مباشر من بياناتك</span><button type="button" data-a="demo">عرض تجريبي</button><button type="button" data-a="reset" aria-label="إعادة زاوية الكاميرا">↺ إعادة المشهد</button><button type="button" data-a="full">⛶ تكبير</button></div><div class="hsw-info" hidden></div><div class="hsw-hint" aria-hidden="true">اسحب للدوران · عجلة الماوس للتقريب · الأسهم للتحريك</div></div><div class="hsw-chips"></div>';
  const view=el.querySelector('.hsw-view'),layer=el.querySelector('.hsw-labels'),card=el.querySelector('.hsw-info'),chips=el.querySelector('.hsw-chips');
  let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(_){return null}
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.5:2));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.35:1.75));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;view.prepend(renderer.domElement);
  const scene=new T.Scene();scene.background=new T.Color(0x12141b);scene.fog=new T.Fog(0x12141b,75,150);
  const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new T.RoomEnvironment(),.04).texture;pmrem.dispose();
@@ -251,9 +251,11 @@ function create(){
  }
  el.querySelector('[data-a=demo]').onclick=e=>{demo=!demo;e.target.textContent=demo?'رجوع لبياناتي':'عرض تجريبي';fly(null);refresh(true)};
  el.querySelector('[data-a=full]').onclick=e=>{const on=view.classList.toggle('full');document.body.classList.toggle('hsw-lock',on);e.target.textContent=on?'✕ تصغير':'⛶ تكبير'};
+ el.querySelector('[data-a=reset]').onclick=()=>{fly(null);canvas.focus()};
 
  // rotate, zoom and tap
- const pointers=new Map();let moved=0,pinch=0;const canvas=renderer.domElement,ray=new T.Raycaster();
+ const pointers=new Map();let moved=0,pinch=0;const canvas=renderer.domElement,ray=new T.Raycaster();canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label','مجسم تفاعلي ثلاثي الأبعاد للشركة. استخدم الأسهم لتحريك الكاميرا ومفتاح الصفحة الرئيسية لإعادة المشهد.');
+ canvas.addEventListener('keydown',e=>{const step=e.shiftKey ? 0.18 : 0.07;let handled=true;switch(e.key){case'ArrowLeft':want.theta-=step;break;case'ArrowRight':want.theta+=step;break;case'ArrowUp':want.phi=Math.max(.35,want.phi-step);break;case'ArrowDown':want.phi=Math.min(1.3,want.phi+step);break;case'+':case'=':want.r=Math.max(10,want.r*.9);break;case'-':want.r=Math.min(100,want.r*1.1);break;case'Home':fly(null);break;default:handled=false}if(handled){e.preventDefault();idle=performance.now();draw(clock())}});
  canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,[e.clientX,e.clientY]);moved=0;pinch=0;canvas.setPointerCapture(e.pointerId)});
  canvas.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pointers.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);idle=performance.now();
   if(pointers.size===2){const [a,b]=[...pointers.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)want.r=Math.max(10,Math.min(100,want.r*pinch/d));pinch=d}
