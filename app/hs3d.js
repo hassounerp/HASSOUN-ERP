@@ -12,11 +12,7 @@ const SCENES={
    [RED,[[865,778],[930,822],[1000,808],[1090,735],[1110,590],[1140,556],[1179,555]],1],
    [ICE,[[0,730],[80,775],[180,820],[230,818],[300,775]],1],
    [RED,[[5,765],[60,800],[190,855],[250,850],[328,795]],1]],
-  blinks:[[RED,608,125],[RED,455,275],[ICE,677,328],[RED,795,285]]},
- site:{src:'assets/scene-site.webp',w:810,h:861,
-  paths:[[RED,[[40,590],[45,625],[60,640],[390,800],[430,815],[455,815],[480,805],[780,625],[795,605]],3],
-   [ICE,[[62,135],[132,152]],1],[ICE,[[195,497],[95,420]],1],[ICE,[[662,287],[738,240]],1]],
-  blinks:[[RED,236,57],[RED,470,35],[ICE,222,716],[ICE,652,716],[ICE,752,506],[ICE,96,508]]}
+  blinks:[[RED,608,125],[RED,455,275],[ICE,677,328],[RED,795,285]]}
 };
 
 function point(points,f){
@@ -69,8 +65,6 @@ function host(parent,before){const d=document.createElement('div');d.className='
 function attach(){
  const login=document.getElementById('loginBox');
  if(login&&!login.querySelector('.hs3d')&&!login.dataset.no3d){login.classList.add('has3d');mount(host(login,login.firstChild),SCENES.login)}
- const art=document.querySelector('#content .hs-isometric');
- if(art&&!art.dataset.has3d){art.dataset.has3d='1';art.classList.add('is-3d');mount(host(art),SCENES.site)}
 }
 // A missing picture brings the original artwork back instead of leaving a hole.
 document.addEventListener('hs3d-failed',e=>{

@@ -19,3 +19,30 @@
  .hs-isometric.is-3d{min-height:330px;width:100%}
 }
 @media(max-width:900px){#loginBox.has3d .lg-card{padding-top:14px;padding-bottom:16px}#loginBox.has3d .lg-card img{max-height:62px;width:auto}}
+
+/* live company world */
+.hsw{margin-bottom:18px}
+.hsw-view{position:relative;height:min(76vh,720px);min-height:460px;border-radius:22px;overflow:hidden;background:#12141b;border:1px solid rgba(255,60,82,.4);box-shadow:0 0 40px rgba(255,31,62,.18)}
+.hsw-view.full{position:fixed;inset:0;height:auto;z-index:1000;border-radius:0}
+body.hsw-lock{overflow:hidden}
+.hsw-view>canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.hsw-view.full>canvas{touch-action:none}
+.hsw-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.hsw button{font:inherit;cursor:pointer;color:#eef1f7}
+.hsw-label{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;gap:1px;padding:6px 12px;white-space:nowrap;background:rgba(24,27,37,.78);border:1px solid rgba(140,190,255,.35);border-radius:10px;backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.hsw-label span{font-size:11px;color:#aab3c5}.hsw-label b{font-size:13px}
+.hsw-label.alert{border-color:#ff3b50;box-shadow:0 0 16px rgba(255,45,68,.55)}
+.hsw-top{position:absolute;top:10px;inset-inline:10px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
+.hsw-top>*{pointer-events:auto;background:rgba(24,27,37,.8);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:6px 12px;font-size:12px}
+.hsw-live{margin-inline-end:auto;color:#6ee7a8}.hsw.demo .hsw-live{color:#ffc75a;border-color:#ffc75a}
+.hsw-info{position:absolute;bottom:12px;inset-inline-start:12px;width:min(300px,calc(100% - 24px));max-height:60%;overflow:auto;padding:14px;background:rgba(22,25,34,.93);border:1px solid rgba(255,60,82,.6);border-radius:16px;backdrop-filter:blur(10px)}
+.hsw-info h4{margin:0 0 8px;font-size:16px}
+.hsw-info p{display:flex;justify-content:space-between;gap:10px;margin:0;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:13px}.hsw-info p span{color:#aab3c5}
+.hsw-close{position:absolute;top:8px;inset-inline-end:10px;background:none;border:0;font-size:22px}
+.hsw-open{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:linear-gradient(180deg,#f0355a,#a90f2c)}
+.hsw-chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 0}
+.hsw-chips button{flex:none;background:#1b1e28;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:8px 16px;font-size:13px}
+.hsw-chips button.on{background:linear-gradient(180deg,#e02a49,#8f0d24);border-color:#ff5468}
+.hs-command.has-world>.hs-isometric{display:none!important}
+.hs-command.has-world{display:block!important;min-height:0!important}
+@media(max-width:800px){.hsw-view{height:68vh;min-height:420px}.hsw-label{padding:4px 8px}.hsw-label span{font-size:10px}.hsw-label b{font-size:11px}}
