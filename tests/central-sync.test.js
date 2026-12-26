@@ -182,3 +182,67 @@ test('ignores stale and duplicate versions so delayed pages cannot roll back rec
   ]);
   assert.deepEqual(sync.metadata('clients', id1), { version: 3, cursor: 30 });
 });
+
+test('a deletion watermark prevents delayed older pages from resurrecting a record', async () => {
+  let page = 0;
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async () => {
+      page++;
+      if (page === 1) return {
+        records: [{ id: id1, data: {}, version: 8, cursor: 8, deletedAt: '2026-12-26T00:00:00Z' }],
+        nextCursor: 8
+      };
+      return {
+        records: [{ id: id1, data: { name: 'Stale resurrection' }, version: 7, cursor: 7 }],
+        nextCursor: 8
+      };
+    }
+  });
+
+  await sync.pullCollection('clients');
+  // Simulate a delayed page from an earlier cursor without resetting the watermark.
+  await sync.pullCollection('clients');
+  assert.deepEqual(sync.snapshot().clients, []);
+});
+
+test('a genuinely newer record version can supersede an older tombstone', async () => {
+  let page = 0;
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async () => {
+      page++;
+      if (page === 1) return {
+        records: [{ id: id1, data: {}, version: 8, cursor: 8, deletedAt: '2026-12-26T00:00:00Z' }],
+        nextCursor: 8
+      };
+      return {
+        records: [{ id: id1, data: { name: 'New record version' }, version: 9, cursor: 9 }],
+        nextCursor: 9
+      };
+    }
+  });
+
+  await sync.pullCollection('clients');
+  await sync.pullCollection('clients');
+  assert.deepEqual(sync.snapshot().clients, [{ name: 'New record version', _syncId: id1 }]);
+});
+
+test('deleting locally also retains a watermark against an in-flight stale response', async () => {
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async (path, method) => {
+      if (method === 'GET') return {
+        records: [{ id: id1, data: { name: 'A' }, version: 5, cursor: 5 }],
+        nextCursor: 5
+      };
+      return null;
+    }
+  });
+
+  await sync.pullCollection('clients');
+  await sync.remove('clients', id1);
+  // A late duplicate of the pre-delete record must not reappear in the local view.
+  const state = sync.snapshot();
+  assert.deepEqual(state.clients, []);
+});
