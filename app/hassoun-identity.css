@@ -363,3 +363,14 @@ main,.content{min-width:0;max-width:100%}
 @media(prefers-reduced-motion:no-preference){
  .hs-labor-card .hs-deck-icon svg,.hs-finance-card .hs-deck-icon svg,.hs-project-card .hs-deck-icon svg,.hs-reports-card .hs-deck-icon svg{animation:hsSceneBreath 7s ease-in-out infinite}
 }
+
+
+/* Central connection state: explicit, accessible operational feedback. */
+.hs-connection{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.045);color:var(--muted,#aab4c3);font-size:11px;font-weight:700;white-space:nowrap}
+.hs-connection:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
+.hs-connection[data-state="online"]{color:#54d69a;border-color:rgba(84,214,154,.25);background:rgba(84,214,154,.07)}
+.hs-connection[data-state="offline"]{color:#ffb454;border-color:rgba(255,180,84,.25);background:rgba(255,180,84,.07)}
+.hs-connection[data-state="warning"]{color:#ff7d86;border-color:rgba(255,125,134,.25);background:rgba(255,125,134,.07)}
+.hs-connection[data-state="checking"]{color:#78baff}
+@media(max-width:760px){.hs-connection{font-size:10px;padding:6px 8px}.topright .hd-word{display:none}}
+@media(prefers-reduced-motion:no-preference){.hs-connection[data-state="checking"]:before{animation:hs-connection-pulse 1.2s ease-in-out infinite}@keyframes hs-connection-pulse{50%{opacity:.35;transform:scale(.75)}}}
