@@ -35,6 +35,9 @@
       throw new SyncError('secure_uuid_unavailable');
     });
     const records = new Map(collections.map(name => [name, new Map()]));
+    // Keep deletion version watermarks separately: removing a row from the visible
+    // cache must not let an older, delayed page resurrect that record.
+    const tombstones = new Map(collections.map(name => [name, new Map()]));
     const cursors = new Map(collections.map(name => [name, 0]));
     const inflightPulls = new Map();
 
@@ -50,18 +53,30 @@
         throw new SyncError('invalid_server_record');
       }
       const map = collectionMap(name);
-      // A delayed page or retried response must never roll a record back.
-      // The server owns the version sequence; only a strictly newer version applies.
+      const deleted = tombstones.get(name);
+      // Compare against both visible records and deletion watermarks. A tombstone
+      // is intentionally retained so delayed older pages cannot resurrect a row.
       const current = map.get(item.id);
-      if (current && item.version <= current.version) return;
-      if (item.deletedAt) map.delete(item.id);
-      else map.set(item.id, {
-        id: item.id,
-        data: item.data,
-        version: item.version,
-        cursor: item.cursor,
-        updatedAt: item.updatedAt || null
-      });
+      const deletedVersion = deleted.get(item.id)?.version || 0;
+      const knownVersion = Math.max(current?.version || 0, deletedVersion);
+      if (item.version <= knownVersion) return;
+      if (item.deletedAt) {
+        map.delete(item.id);
+        deleted.set(item.id, {
+          version: item.version,
+          cursor: item.cursor,
+          updatedAt: item.updatedAt || null
+        });
+      } else {
+        deleted.delete(item.id);
+        map.set(item.id, {
+          id: item.id,
+          data: item.data,
+          version: item.version,
+          cursor: item.cursor,
+          updatedAt: item.updatedAt || null
+        });
+      }
     }
 
     async function pullCollection(name) {
@@ -157,6 +172,11 @@
         await options.request('/api/v1/records/' + encodeURIComponent(name) + '/' + encodeURIComponent(id),
           'DELETE', undefined, { ifMatch: current.version });
         collectionMap(name).delete(id);
+        tombstones.get(name).set(id, {
+          version: current.version,
+          cursor: current.cursor,
+          updatedAt: current.updatedAt || null
+        });
         return { id, deleted: true };
       } catch (error) {
         if (error && (error.status === 409 || error.code === 'version_conflict')) {
