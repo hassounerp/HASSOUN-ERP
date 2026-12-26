@@ -34,7 +34,8 @@ jobs:
         run: npm install --no-audit --no-fund 2>&1 | tee npm-install.log
       - name: Point the app at the company server
         env:
-          HS_SERVER_URL: ${{ vars.HS_SERVER_URL }}
+          # Use the canonical production origin when the optional repository variable is not configured.
+          HS_SERVER_URL: ${{ vars.HS_SERVER_URL || 'https://hassoun-erp.vercel.app' }}
         run: node scripts/configure-android.js
       - name: Generate Android project when absent
         shell: bash
