@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='hassoun-erp-static-v11-4-19';
-const STATIC=['./','./index.html','./central-sync.js','./user-admin-pro.js','./web-bridge.js','./worker.html','./worker.js','./worker.css','./worker-admin.js','./pro-theme.css','./hassoun-identity.css','./manifest.webmanifest','./assets/mark.png','./assets/wordmark.png','./assets/icon-256.png'];
+const CACHE='hassoun-erp-static-v11-4-20';
+const STATIC=['./','./index.html','./central-sync.js','./user-admin-pro.js','./web-bridge.js','./hs3d.js','./hs3d.css','./vendor/three.min.js','./worker.html','./worker.js','./worker.css','./worker-admin.js','./pro-theme.css','./hassoun-identity.css','./manifest.webmanifest','./assets/mark.png','./assets/wordmark.png','./assets/icon-256.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('hassoun-erp-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

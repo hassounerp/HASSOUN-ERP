@@ -1,0 +1,12 @@
+.hs3d canvas{display:block;width:100%!important;height:100%!important;touch-action:pan-y;cursor:grab}
+.hs-isometric.is-3d>:not(.hs3d){display:none!important}
+.hs-isometric.is-3d{position:relative;min-height:420px;align-self:stretch}
+.hs-isometric.is-3d>.hs3d{position:absolute;inset:0;transform:none}
+#loginBox.has3d{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(340px,440px);direction:ltr;align-items:center;gap:24px;padding:24px;overflow:auto}
+#loginBox.has3d>.hs3d{height:min(86vh,760px);min-width:0}
+#loginBox.has3d>.lg-card{direction:rtl;margin:auto;width:100%;border-color:rgba(255,45,70,.45);box-shadow:0 0 40px rgba(255,31,53,.22),0 30px 70px rgba(0,0,0,.6)}
+@media(max-width:900px){
+ #loginBox.has3d{grid-template-columns:minmax(0,1fr);align-content:start;gap:0;padding:8px 14px 24px}
+ #loginBox.has3d>.hs3d{height:36vh;min-height:230px}
+ .hs-isometric.is-3d{min-height:280px;width:100%}
+}
