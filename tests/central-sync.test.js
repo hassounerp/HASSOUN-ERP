@@ -195,7 +195,7 @@ test('a deletion watermark prevents delayed older pages from resurrecting a reco
       };
       return {
         records: [{ id: id1, data: { name: 'Stale resurrection' }, version: 7, cursor: 7 }],
-        nextCursor: 8
+        nextCursor: 9
       };
     }
   });
@@ -228,21 +228,32 @@ test('a genuinely newer record version can supersede an older tombstone', async 
   assert.deepEqual(sync.snapshot().clients, [{ name: 'New record version', _syncId: id1 }]);
 });
 
-test('deleting locally also retains a watermark against an in-flight stale response', async () => {
+test('deleting locally blocks an in-flight stale pull from restoring the row', async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
   const sync = createCentralSync({
     collections: ['clients'],
     request: async (path, method) => {
-      if (method === 'GET') return {
+      if (method === 'DELETE') return null;
+      calls++;
+      if (calls === 1) return {
         records: [{ id: id1, data: { name: 'A' }, version: 5, cursor: 5 }],
         nextCursor: 5
       };
-      return null;
+      await gate;
+      return {
+        records: [{ id: id1, data: { name: 'Delayed old copy' }, version: 5, cursor: 5 }],
+        nextCursor: 6
+      };
     }
   });
 
   await sync.pullCollection('clients');
+  const delayedPull = sync.pullCollection('clients');
+  await Promise.resolve();
   await sync.remove('clients', id1);
-  // A late duplicate of the pre-delete record must not reappear in the local view.
-  const state = sync.snapshot();
-  assert.deepEqual(state.clients, []);
+  release();
+  await delayedPull;
+  assert.deepEqual(sync.snapshot().clients, []);
 });
