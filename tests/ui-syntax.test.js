@@ -15,3 +15,13 @@ test('ERP inline scripts parse without syntax errors', () => {
     assert.doesNotThrow(() => new vm.Script(source, { filename: 'app/index.html:inline-' + index }));
   });
 });
+
+
+test('3D company world exposes an adaptive quality control and parses cleanly', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'hsworld.js'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(source, { filename: 'app/hsworld.js' }));
+  assert.match(source, /data-a="quality"/);
+  assert.match(source, /applyQuality\(quality==='high'\?'balanced':'high'\)/);
+  assert.match(source, /sun\.shadow\.mapSize\.setScalar/);
+  assert.match(source, /renderer\.setPixelRatio\(Math\.min\(devicePixelRatio\|\|1,ratio\)\)/);
+});
