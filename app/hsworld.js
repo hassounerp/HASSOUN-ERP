@@ -282,11 +282,11 @@ function create(){
    const hidden=v.z>1||x<0||x>w||y<0||y>h||(focus&&l.id!==focus)||taken.some(o=>Math.abs(o[0]-x)<(o[2]+bw)/2&&Math.abs(o[1]-y)<(o[3]+bh)/2);
    l.el.style.visibility=hidden?'hidden':'visible';if(!hidden){taken.push([x,y,bw,bh]);l.el.style.transform='translate('+(x-bw/2)+'px,'+(y-bh)+'px)'}}
  }
- let last=0,visible=true;new IntersectionObserver(e=>{visible=e[0].isIntersecting}).observe(el);
- function loop(now){requestAnimationFrame(loop);if(!el.isConnected||!visible||document.hidden||now-last<32||reduced&&now-last<500)return;last=now;draw(clock())}
- setInterval(()=>{if(el.isConnected&&!document.hidden&&!demo)refresh()},2500);
- requestAnimationFrame(loop);
- return {el,refresh,draw:()=>draw(clock())};
+ let last=0,visible=true,rafId=0,refreshTimer=0;new IntersectionObserver(e=>{visible=e[0].isIntersecting}).observe(el);
+ function loop(now){rafId=0;if(!el.isConnected)return;rafId=requestAnimationFrame(loop);if(!visible||document.hidden||now-last<32||reduced&&now-last<500)return;last=now;draw(clock())}
+ function scheduleRefresh(){if(refreshTimer||!el.isConnected)return;refreshTimer=setTimeout(()=>{refreshTimer=0;if(!el.isConnected)return;if(!document.hidden&&!demo)refresh();scheduleRefresh()},2500)}
+ function start(){if(!rafId&&el.isConnected)rafId=requestAnimationFrame(loop);scheduleRefresh()}
+ return {el,refresh,draw:()=>draw(clock()),start};
 }
 
 function attach(){
@@ -295,7 +295,7 @@ function attach(){
  if(!hero){if(world&&!world.el.isConnected)document.body.classList.remove('hsw-lock');return}
  if(world===false||world&&world.el.isConnected)return;
  if(!world){world=create()||false;if(!world)return}
- content.insertBefore(world.el,hero);hero.classList.add('has-world');world.refresh();world.draw();
+ content.insertBefore(world.el,hero);hero.classList.add('has-world');world.start();world.refresh();world.draw();
 }
 let queued=false;
 new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;attach()})}}).observe(document.body,{childList:true,subtree:true});
