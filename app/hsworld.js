@@ -208,7 +208,7 @@ function build(m,tick){
 let world=null;
 function create(){
  const el=document.createElement('section');el.className='hsw';el.setAttribute('aria-label','مجسم الشركة الحي');
- el.innerHTML='<div class="hsw-view"><div class="hsw-labels"></div><div class="hsw-top"><span class="hsw-live">● مباشر من بياناتك</span><button type="button" data-a="demo">عرض تجريبي</button><button type="button" data-a="reset" aria-label="إعادة زاوية الكاميرا">↺ إعادة المشهد</button><button type="button" data-a="full">⛶ تكبير</button></div><div class="hsw-info" hidden></div><div class="hsw-hint" aria-hidden="true">اسحب للدوران · عجلة الماوس للتقريب · الأسهم للتحريك</div></div><div class="hsw-chips"></div>';
+ el.innerHTML='<div class="hsw-view"><div class="hsw-labels"></div><div class="hsw-top"><span class="hsw-live">● مباشر من بياناتك</span><button type="button" data-a="demo">عرض تجريبي</button><button type="button" data-a="reset" aria-label="إعادة زاوية الكاميرا">↺ إعادة المشهد</button><button type="button" data-a="quality" aria-pressed="true">جودة: فائقة</button><button type="button" data-a="full">⛶ تكبير</button></div><div class="hsw-info" hidden></div><div class="hsw-hint" aria-hidden="true">اسحب للدوران · عجلة الماوس للتقريب · الأسهم للتحريك</div></div><div class="hsw-chips"></div>';
  const view=el.querySelector('.hsw-view'),layer=el.querySelector('.hsw-labels'),card=el.querySelector('.hsw-info'),chips=el.querySelector('.hsw-chips');
  let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(_){return null}
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.35:1.75));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
@@ -218,12 +218,26 @@ function create(){
  const floor=new T.Mesh(new T.PlaneGeometry(300,300),new T.MeshStandardMaterial({color:0x14161e,roughness:.35,metalness:.6,envMapIntensity:.25}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.32;floor.receiveShadow=true;scene.add(floor);
  const grid=new T.GridHelper(160,40,0x262c3c,0x1d212e);grid.position.y=-1.3;scene.add(grid);
  const sun=new T.DirectionalLight(0xffedd2,1.55);sun.position.set(16,28,18);sun.castShadow=true;sun.shadow.mapSize.setScalar(small?1024:2048);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,far:90});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
+ const qualityButton=el.querySelector('[data-a=quality]');
+ function applyQuality(mode){
+  quality=mode==='high'?'high':'balanced';
+  const ratio=quality==='high'?(small?1.35:1.75):(small?1:1.25);
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio));
+  sun.shadow.mapSize.setScalar(quality==='high'?(small?1024:2048):(small?512:1024));
+  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+  qualityButton.textContent=quality==='high'?'جودة: فائقة':'جودة: أداء سريع';
+  qualityButton.setAttribute('aria-pressed',String(quality==='high'));
+  const width=view.clientWidth,height=view.clientHeight;
+  if(width&&height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}
+  draw(clock());
+ }
+ qualityButton.addEventListener('click',()=>applyQuality(quality==='high'?'balanced':'high'));
  scene.add(new T.HemisphereLight(0xaac4ff,0x301c20,.12));
  const rim=new T.PointLight(0xff2038,1.4,45);rim.position.set(-18,5,15);scene.add(rim);const cool=new T.PointLight(0x3b9dff,1.2,45);cool.position.set(18,7,-14);scene.add(cool);
  const camera=new T.PerspectiveCamera(small?40:30,1,1,400);
  const home=()=>small?{x:0,z:1,r:54,theta:1.3,phi:.78}:{x:0,z:1,r:50,theta:.45,phi:.88};
  const cam=home(),want=home();
- let parts=null,tick=[],signature='',focus=null,idle=0;
+ let parts=null,tick=[],signature='',focus=null,idle=0,quality='high';
 
  function info(data){
   card.hidden=!data;card.textContent='';if(!data)return;
