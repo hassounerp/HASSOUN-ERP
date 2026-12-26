@@ -25,3 +25,16 @@ test('3D company world exposes an adaptive quality control and parses cleanly', 
   assert.match(source, /sun\.shadow\.mapSize\.setScalar/);
   assert.match(source, /renderer\.setPixelRatio\(Math\.min\(devicePixelRatio\|\|1,ratio\)\)/);
 });
+
+
+test('central connection status is visible, accessible, and tracks online/offline transitions', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'hassoun-identity.css'), 'utf8');
+  assert.match(html, /id="centralConnectionState"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(html, /function setCentralConnectionState\(state,label\)/);
+  assert.match(html, /addEventListener\('offline'/);
+  assert.match(html, /addEventListener\('online'/);
+  assert.match(html, /setCentralConnectionState\('online','متصل · تمت المزامنة'\)/);
+  assert.match(css, /\.hs-connection\[data-state="offline"\]/);
+  assert.match(css, /\.hs-connection\[data-state="warning"\]/);
+});
