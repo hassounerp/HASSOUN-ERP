@@ -153,7 +153,7 @@ function create(){
   const turn=theta+(autoRotate&&!reduced?Math.sin(t*.16)*.14:0),half=Math.tan(15*Math.PI/180);
   const dist=Math.max((size.w*.52)/(half*camera.aspect),(size.d*.3+size.h*.62)/half)*zoom;
   camera.position.set(Math.sin(turn)*dist*.82,dist*.55+size.h*.3,Math.cos(turn)*dist*.82);camera.lookAt(0,size.h*.3,0);
-  tick.forEach(f=>f(t));renderer.render(scene,camera);
+  if(!reduced)tick.forEach(f=>f(t));renderer.render(scene,camera);
   const taken=[];
   for(const l of labels){if(!l.el)continue;v.copy(l.pos).project(camera);const x=(v.x+1)/2*w,y=(1-v.y)/2*h,bw=l.el.offsetWidth,bh=l.el.offsetHeight;
    const off=v.z>1||x<0||x>w||y<bh*.6||y>h||taken.some(o=>Math.abs(o[0]-x)<(o[2]+bw)/2&&Math.abs(o[1]-y)<(o[3]+bh)/2);
