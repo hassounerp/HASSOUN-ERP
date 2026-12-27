@@ -165,9 +165,9 @@ function create(){
  function refresh(force){
   if(!id||stored())return;const items=collect(id),next=id+JSON.stringify(items);if(!force&&next===signature)return;signature=next;build(items);draw(clock());
  }
- function schedule(){if(disposed||timer)return;timer=setTimeout(()=>{timer=0;if(disposed||!el.isConnected)return;if(!document.hidden)refresh();schedule()},2500)}
+ function schedule(){if(disposed||stored()||timer)return;timer=setTimeout(()=>{timer=0;if(disposed||!el.isConnected||stored())return;if(!document.hidden)refresh();schedule()},2500)}
  function leaveFull(){el.classList.remove('full');document.body.classList.remove('hsw-lock');full.textContent='⛶'}
- function apply(){const off=stored();el.classList.toggle('off',off);hide.textContent=off?'إظهار المجسم':'إخفاء';full.hidden=off;if(!off){refresh(true);if(!raf)raf=requestAnimationFrame(loop);schedule()}}
+ function apply(){const off=stored();el.classList.toggle('off',off);hide.textContent=off?'إظهار المجسم':'إخفاء';full.hidden=off;if(off){if(timer)clearTimeout(timer);timer=0;if(raf)cancelAnimationFrame(raf);raf=0}else{refresh(true);if(!raf)raf=requestAnimationFrame(loop);schedule()}}
  hide.onclick=()=>{try{localStorage.setItem(HIDE_KEY,stored()?'0':'1')}catch(_){}leaveFull();apply()};
  full.onclick=()=>{const on=el.classList.toggle('full');document.body.classList.toggle('hsw-lock',on);full.textContent=on?'✕':'⛶';draw(clock())};
  const visibilityObserver=new IntersectionObserver(e=>{visible=!!e[0]?.isIntersecting});visibilityObserver.observe(el);
