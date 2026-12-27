@@ -110,12 +110,12 @@ function create(){
  rotateButton.addEventListener('click',()=>{autoRotate=!autoRotate;rotateButton.textContent=autoRotate?'حركة تلقائية: تشغيل':'حركة تلقائية: إيقاف';rotateButton.setAttribute('aria-pressed',String(autoRotate));draw(clock())});
  resetButton.addEventListener('click',()=>{theta=.35;zoom=1;autoRotate=true;rotateButton.textContent='حركة تلقائية: تشغيل';rotateButton.setAttribute('aria-pressed','true');info(null);draw(clock())});
  const scene=new T.Scene();scene.background=new T.Color(0x12141b);
- const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new T.RoomEnvironment(),.04).texture;pmrem.dispose();
+ const pmrem=new T.PMREMGenerator(renderer);environmentTexture=pmrem.fromScene(new T.RoomEnvironment(),.04).texture;scene.environment=environmentTexture;pmrem.dispose();
  const sun=new T.DirectionalLight(0xffedd2,1.55);sun.position.set(12,22,14);sun.castShadow=true;sun.shadow.mapSize.setScalar(small?512:2048);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
  scene.add(new T.HemisphereLight(0xaac4ff,0x301c20,.2));
  const a=new T.PointLight(0xff2038,1.3,40);a.position.set(-14,4,9);scene.add(a);const b=new T.PointLight(0x3b9dff,1.1,40);b.position.set(14,6,-9);scene.add(b);
  const camera=new T.PerspectiveCamera(30,1,1,300),ray=new T.Raycaster(),v=new T.Vector3();
- let id='',signature='',root=null,tick=[],labels=[],size={w:12,d:8,h:3},theta=.35,zoom=1,autoRotate=true,drag=null,moved=0,visible=true,raf=0,timer=0,last=0;
+ let id='',signature='',root=null,tick=[],labels=[],size={w:12,d:8,h:3},theta=.35,zoom=1,autoRotate=true,drag=null,moved=0,visible=true,raf=0,timer=0,last=0,disposed=false,environmentTexture=null;
 
  function info(item){
   card.hidden=!item;card.textContent='';if(!item)return;
@@ -125,7 +125,7 @@ function create(){
   const search=document.querySelector('#content .hsx ~ * input[type=search], #content .hsx ~ * input[placeholder*="بحث"]');
   if(search){const go=add('button','اعرضه في الجدول ↓','hsw-open');go.type='button';go.onclick=()=>{leaveFull();search.value=item.title;search.dispatchEvent(new Event('input',{bubbles:true}));search.dispatchEvent(new Event('keyup',{bubbles:true}));search.scrollIntoView({behavior:'smooth',block:'center'});info(null)}}
  }
- function clear(){if(!root)return;scene.remove(root);root.traverse(o=>{if(o.isMesh&&o.userData.ownsGeometry&&o.geometry)o.geometry.dispose()})}
+ function clear(){if(!root)return;scene.remove(root);root.traverse(o=>{if(o.geometry&&typeof o.geometry.dispose==='function')o.geometry.dispose()});root=null}
  function build(items){
   clear();root=new T.Group();tick=[];labels=[];scene.add(root);info(null);layer.textContent='';
   const theme=themeOf(id),[sx,sz]=SPACE[theme],shown=items.slice(0,theme==='site'?8:24);
@@ -161,16 +161,16 @@ function create(){
  }
  const clock=()=>reduced?4:performance.now()/1000;
  applyQuality(quality);
- function loop(now){raf=0;if(!el.isConnected||stored())return;raf=requestAnimationFrame(loop);if(!visible||document.hidden||now-last<32||reduced&&now-last<500)return;last=now;draw(clock())}
+ function loop(now){raf=0;if(disposed||!el.isConnected||stored())return;raf=requestAnimationFrame(loop);if(!visible||document.hidden||now-last<32||reduced&&now-last<500)return;last=now;draw(clock())}
  function refresh(force){
   if(!id||stored())return;const items=collect(id),next=id+JSON.stringify(items);if(!force&&next===signature)return;signature=next;build(items);draw(clock());
  }
- function schedule(){if(timer)return;timer=setTimeout(()=>{timer=0;if(!el.isConnected)return;if(!document.hidden)refresh();schedule()},2500)}
+ function schedule(){if(disposed||timer)return;timer=setTimeout(()=>{timer=0;if(disposed||!el.isConnected)return;if(!document.hidden)refresh();schedule()},2500)}
  function leaveFull(){el.classList.remove('full');document.body.classList.remove('hsw-lock');full.textContent='⛶'}
  function apply(){const off=stored();el.classList.toggle('off',off);hide.textContent=off?'إظهار المجسم':'إخفاء';full.hidden=off;if(!off){refresh(true);if(!raf)raf=requestAnimationFrame(loop);schedule()}}
  hide.onclick=()=>{try{localStorage.setItem(HIDE_KEY,stored()?'0':'1')}catch(_){}leaveFull();apply()};
  full.onclick=()=>{const on=el.classList.toggle('full');document.body.classList.toggle('hsw-lock',on);full.textContent=on?'✕':'⛶';draw(clock())};
- new IntersectionObserver(e=>{visible=e[0].isIntersecting}).observe(el);
+ const visibilityObserver=new IntersectionObserver(e=>{visible=!!e[0]?.isIntersecting});visibilityObserver.observe(el);
  canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,theta];autoRotate=false;rotateButton.textContent='حركة تلقائية: إيقاف';rotateButton.setAttribute('aria-pressed','false');moved=0;canvas.setPointerCapture(e.pointerId)});
  canvas.addEventListener('pointermove',e=>{if(!drag)return;moved=Math.max(moved,Math.abs(e.clientX-drag[0]));theta=drag[1]-(e.clientX-drag[0])*.006;draw(clock())});
  canvas.addEventListener('pointercancel',()=>{drag=null});
@@ -178,7 +178,8 @@ function create(){
   for(const hit of ray.intersectObject(root,true))for(let o=hit.object;o;o=o.parent)if(o.userData.item)return info(o.userData.item);info(null)});
  canvas.addEventListener('wheel',e=>{if(!el.classList.contains('full')&&!e.ctrlKey)return;e.preventDefault();zoom=Math.max(.45,Math.min(2,zoom*(1+Math.sign(e.deltaY)*.1)));draw(clock())},{passive:false});
  canvas.addEventListener('keydown',e=>{const k={ArrowLeft:()=>theta-=.1,ArrowRight:()=>theta+=.1,'+':()=>zoom=Math.max(.45,zoom*.9),'-':()=>zoom=Math.min(2,zoom*1.1),Escape:leaveFull}[e.key];if(k){e.preventDefault();k();draw(clock())}});
- return {el,leaveFull,show(next){if(id!==next){id=next;signature='';theta=.35;zoom=1}
+ function dispose(){if(disposed)return;disposed=true;leaveFull();if(raf)cancelAnimationFrame(raf);raf=0;if(timer)clearTimeout(timer);timer=0;visibilityObserver.disconnect();clear();if(environmentTexture){environmentTexture.dispose();environmentTexture=null}scene.environment=null;renderer.dispose();el.remove()}
+ return {el,leaveFull,dispose,show(next){if(disposed)return;if(id!==next){id=next;signature='';theta=.35;zoom=1}
    const m=typeof modules!=='undefined'?modules.find(x=>x.id===id):null;el.querySelector('.hsx-title').textContent=m?m.name:'النسخ الاحتياطي';apply()}};
 }
 
@@ -186,7 +187,7 @@ function attach(){
  const content=document.getElementById('content');if(!content)return;
  const page=typeof active==='string'?active:'';
  if(!page||page==='dashboard'||!content.firstElementChild){
-  if(stage){stage.leaveFull();if(stage.el.isConnected)stage.el.remove()}
+  if(stage){stage.dispose();stage=null}
   return
  }
  if(stage===false||stage&&stage.el.parentElement===content&&stage.el.dataset.page===page)return;
