@@ -6,6 +6,16 @@ test('browser bridge uses same-origin cookie sessions and disables local-only lo
 test('service worker never caches API responses or non-GET requests',()=>{assert.match(sw,/request\.method!=='GET'/);assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);assert.match(sw,/STATIC=/);});
 test('web server serves PWA files from the same origin',()=>{const server=fs.readFileSync(path.join(__dirname,'..','server','server.js'),'utf8');assert.match(server,/express\.static\(webRoot/);assert.match(server,/app\.get\('\/'/);assert.match(server,/RENDER_EXTERNAL_URL/);});
 
+test('dashboard workforce and finance KPIs interpolate live record counts',()=>{
+ const start=html.indexOf('function dashboard(c)');
+ const end=html.indexOf('\\nfunction ',start+20);
+ const dashboard=html.slice(start,end>start?end:start+18000);
+ assert.match(dashboard,/<strong>\$\{craftsmen\.length\.toLocaleString\('ar-EG'\)\}<\\/strong>/);
+ assert.match(dashboard,/<small>\$\{labor\.length\.toLocaleString\('ar-EG'\)\} سجل تشغيل عمالة<\\/small>/);
+ assert.match(dashboard,/<strong>\$\{financeActivity\.toLocaleString\('ar-EG'\)\}<\\/strong>/);
+ assert.match(dashboard,/<small>\$\{clientPayments\.length\.toLocaleString\('ar-EG'\)\} تحصيل · \$\{expenses\.length\.toLocaleString\('ar-EG'\)\} مصروف<\\/small>/);
+ assert.doesNotMatch(dashboard,/\\\\\$\\\{(?:craftsmen|labor|financeActivity|clientPayments|expenses)\\./);
+});
 test('mobile app navigation keeps the correct primary tab selected for nested ERP sections',()=>{
  assert.match(html,/matches:\['projects','projectItems','projectCosts','projectPayments','progressPayments'\]/);
  assert.match(html,/matches:\['items','warehouses','stockMoves','inventoryMoves','equipment','equipmentMoves','issues'\]/);
