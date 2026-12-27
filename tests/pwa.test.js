@@ -128,6 +128,7 @@ test('record forms use a safe-area-aware mobile bottom sheet with reachable save
  assert.match(identity,/\.overlay\{\s*align-items:flex-end!important/);
  assert.match(identity,/max-height:calc\(100dvh - var\(--hs-safe-top,0px\)\)/);
  assert.match(identity,/\.overlay>\.modal>form>\.modalfoot/);
+ assert.match(identity,/overflow-y:auto!important;-webkit-overflow-scrolling:touch/);
  assert.match(identity,/min-height:46px/);
 });
 
