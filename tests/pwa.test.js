@@ -12,6 +12,8 @@ test('mobile app navigation keeps the correct primary tab selected for nested ER
  assert.match(html,/const primary=tabs\.find\(tab=>tab\.id!=='more'&&tab\.matches\.includes\(current\)\)/);
  assert.match(html,/aria-expanded/);
  assert.match(html,/sideObserver\.observe\(side/);
+ assert.match(html,/side\.addEventListener\('click'/);
+ assert.match(html,/window\.matchMedia\('\(max-width: 760px\)'\)/);
 });
 test('mobile web layout keeps navigation off-canvas and exposes a menu control',()=>{
  const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
