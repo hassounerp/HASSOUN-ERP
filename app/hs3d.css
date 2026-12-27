@@ -110,3 +110,11 @@ body.hsw-lock{overflow:hidden}
  .hsx-view{height:clamp(210px,58vw,300px)}
 }
 @media(prefers-reduced-motion:reduce){.hsx-bar button{transition:none}.hsx-bar button:hover{transform:none}}
+
+/* Cinematic 3D scene controls */
+.hsx-bar button[data-a="rotate"][aria-pressed="true"]{border-color:rgba(85,201,139,.55);color:#9de8bd}
+.hsx-bar button[data-a="reset"]{border-color:rgba(255,255,255,.16)}
+.hsx-bar button{white-space:nowrap}
+@media(max-width:520px){
+ .hsx-bar button[data-a="rotate"],.hsx-bar button[data-a="reset"]{font-size:11px;min-height:32px}
+}
