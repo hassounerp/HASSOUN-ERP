@@ -38,3 +38,17 @@ test('central connection status is visible, accessible, and tracks online/offlin
   assert.match(css, /\.hs-connection\[data-state="offline"\]/);
   assert.match(css, /\.hs-connection\[data-state="warning"\]/);
 });
+
+
+test('unified HASSOUN design system is loaded last and covers responsive, accessible presentation', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'hassoun-design-system.css'), 'utf8');
+  assert.match(html, /href="hassoun-design-system\\.css"/);
+  assert.ok(html.indexOf('href="hassoun-design-system.css"') > html.indexOf('href="hs3d.css"'));
+  assert.match(css, /--hs-canvas:#101114/);
+  assert.match(css, /--hs-accent:#d21f32/);
+  assert.match(css, /@media\\(max-width:760px\\)/);
+  assert.match(css, /@media\\(prefers-reduced-motion:reduce\\)/);
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /@media print/);
+});
