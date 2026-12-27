@@ -534,3 +534,35 @@ main,.content{min-width:0;max-width:100%}
 @media(prefers-reduced-motion:reduce){
   .tablewrap tbody tr{transition:none!important}
 }
+
+/* ---- finishing layer: keyboard clarity, print-safe reports, robust touch scrolling ---- */
+:where(button,a,[role="button"],input,select,textarea,[tabindex]):focus-visible{
+  outline:2px solid #ff7886;
+  outline-offset:3px;
+}
+:where(button,a,[role="button"]){touch-action:manipulation}
+.tablewrap{overscroll-behavior:contain}
+@media print{
+  .tablewrap{
+    display:block!important;overflow:visible!important;max-height:none!important;
+    max-width:none!important;border:0!important;border-radius:0!important;
+    box-shadow:none!important;break-inside:auto!important;
+  }
+  .tablewrap table{
+    width:100%!important;min-width:0!important;table-layout:auto!important;
+    border-collapse:collapse!important;font-size:10pt!important;
+  }
+  .tablewrap thead{display:table-header-group!important}
+  .tablewrap tfoot{display:table-footer-group!important}
+  .tablewrap tr{break-inside:avoid!important;page-break-inside:avoid!important}
+  .tablewrap th,.tablewrap td{position:static!important;white-space:normal!important}
+  .tablewrap th:first-child,.tablewrap td:first-child{
+    position:static!important;box-shadow:none!important;background:transparent!important;
+  }
+  .tablewrap thead th{position:static!important}
+  .panel,.stat{break-inside:avoid;box-shadow:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+  html:focus-within{scroll-behavior:auto!important}
+  .tablewrap,.tablewrap *{scroll-behavior:auto!important;animation:none!important}
+}
