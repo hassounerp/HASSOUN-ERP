@@ -1429,6 +1429,11 @@ navBuild();render();
  if(side){
   const sideObserver=new MutationObserver(sync);
   sideObserver.observe(side,{attributes:true,attributeFilter:['class']});
+  side.addEventListener('click',event=>{
+   if(event.target.closest('button')&&window.matchMedia('(max-width: 760px)').matches){
+    window.setTimeout(()=>{side.classList.remove('open');sync()},0);
+   }
+  });
  }
  sync();
  window.addEventListener('pageshow',sync);
