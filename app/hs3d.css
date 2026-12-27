@@ -91,3 +91,22 @@ body.hsw-lock{overflow:hidden}
 .shop-total{font-size:18px;margin:10px 0 16px}.shop-total b{font-size:24px}
 .shop-save{width:100%;min-height:52px;font-size:17px;margin-bottom:12px}
 @media(max-width:800px){.shop-form .wide{grid-column:1/-1}}
+
+
+/* Per-section 3D quality and interaction controls */
+.hsx-bar{position:relative;z-index:3;flex-wrap:wrap}
+.hsx-bar button{min-height:34px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.hsx-bar button:hover{transform:translateY(-1px);border-color:rgba(255,83,105,.7);box-shadow:0 5px 16px rgba(210,31,50,.16)}
+.hsx-bar button:focus-visible{outline:2px solid #ffd27a;outline-offset:3px}
+.hsx-bar button[data-a="quality"][aria-pressed="true"]{border-color:rgba(85,201,139,.55);color:#9de8bd}
+.hsx-view{isolation:isolate;background:radial-gradient(ellipse at 50% 12%,rgba(75,105,150,.12),transparent 62%),#12141b}
+.hsx-view>canvas{outline:none}
+.hsx-view>canvas:focus-visible{outline:2px solid #ffd27a;outline-offset:-4px}
+.hsx .hsw-label{max-width:min(190px,42vw);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){
+ .hsx-bar{gap:6px;padding:8px}
+ .hsx-bar b{flex:1 1 100%;font-size:13px}
+ .hsx-bar button{flex:1 1 auto;padding-inline:9px}
+ .hsx-view{height:clamp(210px,58vw,300px)}
+}
+@media(prefers-reduced-motion:reduce){.hsx-bar button{transition:none}.hsx-bar button:hover{transform:none}}
