@@ -172,8 +172,10 @@
         await options.request('/api/v1/records/' + encodeURIComponent(name) + '/' + encodeURIComponent(id),
           'DELETE', undefined, { ifMatch: current.version });
         collectionMap(name).delete(id);
+        // The server increments the version when it soft-deletes a record.
+        // Mirror that version locally so delayed pre-delete pages cannot revive it.
         tombstones.get(name).set(id, {
-          version: current.version,
+          version: current.version + 1,
           cursor: current.cursor,
           updatedAt: current.updatedAt || null
         });
