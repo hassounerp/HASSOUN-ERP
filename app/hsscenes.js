@@ -87,14 +87,29 @@ const SPACE={site:[5.4,4.8],store:[3,3],fleet:[2.6,4],crew:[2.2,2.4],money:[2.3,
 let stage=null;
 function create(){
  const el=document.createElement('section');el.className='hsx';el.setAttribute('aria-label','مجسم القسم');
- el.innerHTML='<div class="hsx-bar"><b class="hsx-title"></b><span class="hsx-count"></span><button type="button" data-a="hide"></button><button type="button" data-a="full">⛶</button></div><div class="hsx-view"><canvas tabindex="0" role="img" aria-label="مجسم تفاعلي ثلاثي الأبعاد لسجلات القسم"></canvas><div class="hsw-labels"></div><div class="hsw-info" hidden></div></div>';
- const view=el.querySelector('.hsx-view'),canvas=view.querySelector('canvas'),layer=view.querySelector('.hsw-labels'),card=view.querySelector('.hsw-info'),hide=el.querySelector('[data-a=hide]'),full=el.querySelector('[data-a=full]');
+ el.innerHTML='<div class="hsx-bar"><b class="hsx-title"></b><span class="hsx-count"></span><button type="button" data-a="quality" aria-pressed="false">جودة: متوازنة</button><button type="button" data-a="hide"></button><button type="button" data-a="full" aria-label="تكبير المشهد">⛶</button></div><div class="hsx-view"><canvas tabindex="0" role="img" aria-label="مجسم تفاعلي ثلاثي الأبعاد لسجلات القسم"></canvas><div class="hsw-labels"></div><div class="hsw-info" hidden></div></div>';
+ const view=el.querySelector('.hsx-view'),canvas=view.querySelector('canvas'),layer=view.querySelector('.hsw-labels'),card=view.querySelector('.hsw-info'),hide=el.querySelector('[data-a=hide]'),full=el.querySelector('[data-a=full]'),qualityButton=el.querySelector('[data-a=quality]');
  let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})}catch(_){return null}
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.35:1.75));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
+ renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ let quality=small?'balanced':'high';
+ function applyQuality(mode){
+  quality=mode==='high'?'high':'balanced';
+  const ratio=quality==='high'?(small?1.35:1.75):(small?.9:1.2);
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio));
+  const shadow=quality==='high'?(small?1024:2048):(small?512:1024);
+  sun.shadow.mapSize.setScalar(shadow);
+  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+  qualityButton.textContent=quality==='high'?'جودة: فائقة':'جودة: أداء سريع';
+  qualityButton.setAttribute('aria-pressed',String(quality==='high'));
+  const width=view.clientWidth,height=view.clientHeight;
+  if(width&&height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}
+  draw(clock());
+ }
+ qualityButton.addEventListener('click',()=>applyQuality(quality==='high'?'balanced':'high'));
  const scene=new T.Scene();scene.background=new T.Color(0x12141b);
  const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new T.RoomEnvironment(),.04).texture;pmrem.dispose();
- const sun=new T.DirectionalLight(0xffedd2,1.55);sun.position.set(12,22,14);sun.castShadow=true;sun.shadow.mapSize.setScalar(small?1024:2048);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
+ const sun=new T.DirectionalLight(0xffedd2,1.55);sun.position.set(12,22,14);sun.castShadow=true;sun.shadow.mapSize.setScalar(small?512:2048);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
  scene.add(new T.HemisphereLight(0xaac4ff,0x301c20,.2));
  const a=new T.PointLight(0xff2038,1.3,40);a.position.set(-14,4,9);scene.add(a);const b=new T.PointLight(0x3b9dff,1.1,40);b.position.set(14,6,-9);scene.add(b);
  const camera=new T.PerspectiveCamera(30,1,1,300),ray=new T.Raycaster(),v=new T.Vector3();
