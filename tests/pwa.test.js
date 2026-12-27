@@ -89,3 +89,13 @@ test('unified design layer provides safe-area support and accessible mobile conn
  assert.match(identity,/orientation:\s*landscape/);
  assert.match(identity,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test('device-adaptive workspace keeps desktop navigation on tablets and computers while retaining phone drawer mode',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/@media\s*\(min-width:\s*761px\)/);
+ assert.match(identity,/grid-template-columns:clamp\(220px,20vw,264px\)/);
+ assert.match(identity,/@media\s*\(min-width:\s*761px\)\s*and\s*\(max-width:\s*1100px\)/);
+ assert.match(identity,/@media\s*\(max-width:\s*760px\)/);
+ assert.match(identity,/min-height:44px/);
+ assert.match(identity,/font-size:16px!important/);
+});
