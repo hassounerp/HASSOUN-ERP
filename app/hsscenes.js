@@ -87,8 +87,8 @@ const SPACE={site:[5.4,4.8],store:[3,3],fleet:[2.6,4],crew:[2.2,2.4],money:[2.3,
 let stage=null;
 function create(){
  const el=document.createElement('section');el.className='hsx';el.setAttribute('aria-label','مجسم القسم');
- el.innerHTML='<div class="hsx-bar"><b class="hsx-title"></b><span class="hsx-count"></span><button type="button" data-a="quality" aria-pressed="false">جودة: متوازنة</button><button type="button" data-a="hide"></button><button type="button" data-a="full" aria-label="تكبير المشهد">⛶</button></div><div class="hsx-view"><canvas tabindex="0" role="img" aria-label="مجسم تفاعلي ثلاثي الأبعاد لسجلات القسم"></canvas><div class="hsw-labels"></div><div class="hsw-info" hidden></div></div>';
- const view=el.querySelector('.hsx-view'),canvas=view.querySelector('canvas'),layer=view.querySelector('.hsw-labels'),card=view.querySelector('.hsw-info'),hide=el.querySelector('[data-a=hide]'),full=el.querySelector('[data-a=full]'),qualityButton=el.querySelector('[data-a=quality]');
+ el.innerHTML='<div class="hsx-bar"><b class="hsx-title"></b><span class="hsx-count"></span><button type="button" data-a="quality" aria-pressed="false">جودة: متوازنة</button><button type="button" data-a="rotate" aria-pressed="true">حركة تلقائية: تشغيل</button><button type="button" data-a="reset">إعادة ضبط المشهد</button><button type="button" data-a="hide"></button><button type="button" data-a="full" aria-label="تكبير المشهد">⛶</button></div><div class="hsx-view"><canvas tabindex="0" role="img" aria-label="مجسم تفاعلي ثلاثي الأبعاد لسجلات القسم"></canvas><div class="hsw-labels"></div><div class="hsw-info" hidden></div></div>';
+ const view=el.querySelector('.hsx-view'),canvas=view.querySelector('canvas'),layer=view.querySelector('.hsw-labels'),card=view.querySelector('.hsw-info'),hide=el.querySelector('[data-a=hide]'),full=el.querySelector('[data-a=full]'),qualityButton=el.querySelector('[data-a=quality]'),rotateButton=el.querySelector('[data-a=rotate]'),resetButton=el.querySelector('[data-a=reset]');
  let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})}catch(_){return null}
  renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -107,13 +107,15 @@ function create(){
   draw(clock());
  }
  qualityButton.addEventListener('click',()=>applyQuality(quality==='high'?'balanced':'high'));
+ rotateButton.addEventListener('click',()=>{autoRotate=!autoRotate;rotateButton.textContent=autoRotate?'حركة تلقائية: تشغيل':'حركة تلقائية: إيقاف';rotateButton.setAttribute('aria-pressed',String(autoRotate));draw(clock())});
+ resetButton.addEventListener('click',()=>{theta=.35;zoom=1;autoRotate=true;rotateButton.textContent='حركة تلقائية: تشغيل';rotateButton.setAttribute('aria-pressed','true');info(null);draw(clock())});
  const scene=new T.Scene();scene.background=new T.Color(0x12141b);
  const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new T.RoomEnvironment(),.04).texture;pmrem.dispose();
  const sun=new T.DirectionalLight(0xffedd2,1.55);sun.position.set(12,22,14);sun.castShadow=true;sun.shadow.mapSize.setScalar(small?512:2048);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
  scene.add(new T.HemisphereLight(0xaac4ff,0x301c20,.2));
  const a=new T.PointLight(0xff2038,1.3,40);a.position.set(-14,4,9);scene.add(a);const b=new T.PointLight(0x3b9dff,1.1,40);b.position.set(14,6,-9);scene.add(b);
  const camera=new T.PerspectiveCamera(30,1,1,300),ray=new T.Raycaster(),v=new T.Vector3();
- let id='',signature='',root=null,tick=[],labels=[],size={w:12,d:8,h:3},theta=.35,zoom=1,drag=null,moved=0,visible=true,raf=0,timer=0,last=0;
+ let id='',signature='',root=null,tick=[],labels=[],size={w:12,d:8,h:3},theta=.35,zoom=1,autoRotate=true,drag=null,moved=0,visible=true,raf=0,timer=0,last=0;
 
  function info(item){
   card.hidden=!item;card.textContent='';if(!item)return;
@@ -148,7 +150,7 @@ function create(){
  function draw(t){
   const w=view.clientWidth,h=view.clientHeight;if(!root||!w||!h)return;
   const s=renderer.getSize(new T.Vector2());if(s.x!==w||s.y!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-  const turn=theta+(reduced?0:Math.sin(t*.16)*.14),half=Math.tan(15*Math.PI/180);
+  const turn=theta+(autoRotate&&!reduced?Math.sin(t*.16)*.14:0),half=Math.tan(15*Math.PI/180);
   const dist=Math.max((size.w*.52)/(half*camera.aspect),(size.d*.3+size.h*.62)/half)*zoom;
   camera.position.set(Math.sin(turn)*dist*.82,dist*.55+size.h*.3,Math.cos(turn)*dist*.82);camera.lookAt(0,size.h*.3,0);
   tick.forEach(f=>f(t));renderer.render(scene,camera);
@@ -169,7 +171,7 @@ function create(){
  hide.onclick=()=>{try{localStorage.setItem(HIDE_KEY,stored()?'0':'1')}catch(_){}leaveFull();apply()};
  full.onclick=()=>{const on=el.classList.toggle('full');document.body.classList.toggle('hsw-lock',on);full.textContent=on?'✕':'⛶';draw(clock())};
  new IntersectionObserver(e=>{visible=e[0].isIntersecting}).observe(el);
- canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,theta];moved=0;canvas.setPointerCapture(e.pointerId)});
+ canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,theta];autoRotate=false;rotateButton.textContent='حركة تلقائية: إيقاف';rotateButton.setAttribute('aria-pressed','false');moved=0;canvas.setPointerCapture(e.pointerId)});
  canvas.addEventListener('pointermove',e=>{if(!drag)return;moved=Math.max(moved,Math.abs(e.clientX-drag[0]));theta=drag[1]-(e.clientX-drag[0])*.006;draw(clock())});
  canvas.addEventListener('pointercancel',()=>{drag=null});
  canvas.addEventListener('pointerup',e=>{if(!drag)return;drag=null;if(moved>7)return;const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
