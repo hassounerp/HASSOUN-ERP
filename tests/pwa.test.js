@@ -71,3 +71,9 @@ test('static assets refresh from network first and retain an offline cache fallb
  assert.match(sw,/\.catch\(\(\)=>caches\.match\(request\)\)/);
  assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);
 });
+
+
+test('unified design stylesheet is included in the offline install cache',()=>{
+ assert.match(sw,/hassoun-erp-static-v11-4-26/);
+ assert.match(sw,/\.\/hassoun-design-system\.css/);
+});
