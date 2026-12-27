@@ -75,7 +75,7 @@ const MAKE={
   cyl(g,.85,.1,std(0x2b2f3a,{metalness:.8}),0,0,0);for(let c=0;c<n;c++)cyl(g,.56,.13,gold,Math.sin(c*2.4)*.03,.1+c*.15,Math.cos(c*2.4)*.03);return .15+n*.15},
  parties(g,d,i,ratio,tick){const h=.3+ratio*2.6;box(g,1,h,1,std(STATE[d.state],{metalness:.7,roughness:.25,envMapIntensity:.8}),0,0,0);box(g,1.14,.08,1.14,chrome(),0,h,0);
   const w=person(g,0,h+.08,0,i%2?0x2b62c4:0xb3121f);w.scale.setScalar(1.15);tick.push(t=>w.rotation.y=Math.sin(t*.7+i)*.8);return h+1.2},
- papers(g,d,i,ratio,tick){cyl(g,.55,.14,std(0x2b2f3a,{metalness:.8}),0,0,0);cyl(g,.04,.8,chrome(),0,.14,0);const s=new T.Mesh(new T.BoxGeometry(1.25,1.65,.05),paper(d.state==='warn'?'#c62f3d':d.state==='ok'?'#2f9e6a':'#3b6fb6'));s.position.y=1.8;s.castShadow=true;s.userData.own=true;g.add(s);
+ papers(g,d,i,ratio,tick){cyl(g,.55,.14,std(0x2b2f3a,{metalness:.8}),0,0,0);cyl(g,.04,.8,chrome(),0,.14,0);const s=new T.Mesh(new T.BoxGeometry(1.25,1.65,.05),paper(d.state==='warn'?'#c62f3d':d.state==='ok'?'#2f9e6a':'#3b6fb6'));s.position.y=1.8;s.castShadow=true;s.userData.ownsGeometry=true;g.add(s);
   tick.push(t=>{s.position.y=1.8+Math.sin(t*1.2+i)*.12;s.rotation.y=Math.sin(t*.5+i*.6)*.35});return 2.7},
  system(g,d,i,ratio,tick){box(g,1.3,2.5,1,std(0x2a2e39,{metalness:.85,roughness:.3}),0,0,0);
   for(let u=0;u<7;u++){box(g,1.14,.24,.04,std(0x171a22,{metalness:.7}),0,.14+u*.33,.5);const led=box(g,.1,.07,.03,lit((u+i)%5?0x37e08a:0xff9d1f,1.8),-.4,.22+u*.33,.53);box(g,.5,.05,.03,lit(0x3aa0ff,1),.2,.23+u*.33,.53);tick.push(t=>led.visible=Math.sin(t*3+u*1.9+i*2.7)>-.6)}
@@ -125,7 +125,7 @@ function create(){
   const search=document.querySelector('#content .hsx ~ * input[type=search], #content .hsx ~ * input[placeholder*="بحث"]');
   if(search){const go=add('button','اعرضه في الجدول ↓','hsw-open');go.type='button';go.onclick=()=>{leaveFull();search.value=item.title;search.dispatchEvent(new Event('input',{bubbles:true}));search.dispatchEvent(new Event('keyup',{bubbles:true}));search.scrollIntoView({behavior:'smooth',block:'center'});info(null)}}
  }
- function clear(){if(!root)return;scene.remove(root);root.traverse(o=>{if(o.isMesh&&(o.userData.own||/Torus|Sphere|Cone|Icosahedron|Cylinder/.test(o.geometry.type)&&o.geometry.parameters.radialSegments!==20))o.geometry.dispose()})}
+ function clear(){if(!root)return;scene.remove(root);root.traverse(o=>{if(o.isMesh&&o.userData.ownsGeometry&&o.geometry)o.geometry.dispose()})}
  function build(items){
   clear();root=new T.Group();tick=[];labels=[];scene.add(root);info(null);layer.textContent='';
   const theme=themeOf(id),[sx,sz]=SPACE[theme],shown=items.slice(0,theme==='site'?8:24);
