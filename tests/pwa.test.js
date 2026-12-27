@@ -77,3 +77,15 @@ test('unified design stylesheet is included in the offline install cache',()=>{
  assert.match(sw,/hassoun-erp-static-v11-4-26/);
  assert.match(sw,/\.\/hassoun-design-system\.css/);
 });
+
+test('unified design layer provides safe-area support and accessible mobile connection status',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-design-system.css'),'utf8');
+ assert.match(identity,/safe-area-inset-top/);
+ assert.match(identity,/safe-area-inset-bottom/);
+ assert.match(identity,/\.hs-connection\[data-state="online"\]/);
+ assert.match(identity,/\.hs-connection\[data-state="offline"\]/);
+ assert.match(identity,/\.hs-connection\[data-state="checking"\]/);
+ assert.match(identity,/min-width:\s*44px/);
+ assert.match(identity,/orientation:\s*landscape/);
+ assert.match(identity,/@media\(prefers-reduced-motion:reduce\)/);
+});
