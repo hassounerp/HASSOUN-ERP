@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildClientCertificateJournal, buildSubcontractCertificateJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal } = require('../server/accounting');
+const { toCents, toBigCents, formatBigCents, summarizeBalanceSheet, summarizeIncomeStatement, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildClientCertificateJournal, buildSubcontractCertificateJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal } = require('../server/accounting');
 
 test('money is parsed exactly into integer minor units', () => {
   assert.equal(toCents('125.50'), 12550);
@@ -18,6 +18,27 @@ test('report money arithmetic preserves large signed amounts exactly', () => {
   assert.equal(formatBigCents(toBigCents('-987654321.09')), '-987654321.09');
   assert.equal(formatBigCents(toBigCents('0.01') + toBigCents('0.02')), '0.03');
   assert.equal(toBigCents('1.234'), null);
+});
+
+test('income statement applies normal debit and credit balances with exact signed arithmetic', () => {
+  const report = summarizeIncomeStatement([
+    { code: '4000', account_type: 'revenue', net_amount: '1250.75' },
+    { code: '4100', account_type: 'revenue', net_amount: '-50.25' },
+    { code: '5000', account_type: 'expense', net_amount: '-400.10' },
+    { code: '6000', account_type: 'expense', net_amount: '-100.00' },
+    { code: '6010', account_type: 'expense', net_amount: '20.05' }
+  ]);
+  assert.deepEqual(report, {
+    revenue: '1200.50',
+    expenses: '480.05',
+    netIncome: '720.45'
+  });
+});
+
+test('income statement rejects malformed amounts and unexpected account classes', () => {
+  assert.throws(() => summarizeIncomeStatement([{ account_type: 'revenue', net_amount: '1.001' }]), /invalid_income_statement_amount/);
+  assert.throws(() => summarizeIncomeStatement([{ account_type: 'asset', net_amount: '10.00' }]), /invalid_income_statement_account/);
+  assert.throws(() => summarizeIncomeStatement(null), /invalid_income_statement_rows/);
 });
 
 test('balance sheet includes accumulated earnings and balances exactly', () => {
