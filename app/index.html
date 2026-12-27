@@ -1381,4 +1381,42 @@ navBuild();render();
  },15000);
 })();
 </script>
-</body></html>
+
+<script>
+(function installMobileAppNavigation(){
+ if(document.getElementById('hsMobileTabs'))return;
+ const tabs=[
+  {id:'dashboard',label:'الرئيسية',icon:'⌂'},
+  {id:'projects',label:'المشروعات',icon:'▦'},
+  {id:'items',label:'المخازن',icon:'▤'},
+  {id:'expenses',label:'المصروفات',icon:'↗'},
+  {id:'more',label:'المزيد',icon:'☰'}
+ ];
+ const bar=document.createElement('nav');
+ bar.id='hsMobileTabs';bar.className='hs-mobile-tabs';
+ bar.setAttribute('aria-label','التنقل الرئيسي للهاتف');
+ bar.innerHTML=tabs.map(tab=>'<button type="button" data-tab="'+tab.id+'" '+(tab.id==='dashboard'?'aria-current="page"':'')+'><span class="hs-tab-icon" aria-hidden="true">'+tab.icon+'</span><span>'+tab.label+'</span></button>').join('');
+ document.body.appendChild(bar);
+ bar.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-tab]');if(!button)return;
+  const id=button.dataset.tab;
+  if(id==='more'){if(typeof toggleSide==='function')toggleSide();return;}
+  if(typeof go==='function')go(id);
+ });
+ const sync=()=>{
+  const current=typeof active==='string'?active:'dashboard';
+  bar.querySelectorAll('button[data-tab]').forEach(button=>{
+   const selected=button.dataset.tab===current;
+   if(selected)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current');
+  });
+ };
+ const originalGo=window.go;
+ if(typeof originalGo==='function'&&!originalGo.__hsMobileWrapped){
+  const wrapped=function(id){const result=originalGo.apply(this,arguments);sync();return result;};
+  wrapped.__hsMobileWrapped=true;window.go=wrapped;
+ }
+ sync();
+ window.addEventListener('pageshow',sync);
+})();
+</script>\n</body></html>
