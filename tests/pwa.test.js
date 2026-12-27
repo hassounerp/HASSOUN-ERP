@@ -113,3 +113,20 @@ test('phone mode provides a native-style bottom navigation while desktop keeps i
  assert.match(identity,/safe-area-inset-bottom/);
  assert.match(identity,/@media\(min-width:\s*761px\)/);
 });
+
+test('data tables remain navigable on phones with a frozen first column and sticky desktop headers',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/\.tablewrap thead th\{z-index:3/);
+ assert.match(identity,/@media\(min-width:1101px\)/);
+ assert.match(identity,/\.tablewrap th:first-child,\.tablewrap td:first-child/);
+ assert.match(identity,/position:sticky;right:0/);
+ assert.match(identity,/overscroll-behavior-x:contain/);
+});
+
+test('record forms use a safe-area-aware mobile bottom sheet with reachable save actions',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/\.overlay\{\s*align-items:flex-end!important/);
+ assert.match(identity,/max-height:calc\(100dvh - var\(--hs-safe-top,0px\)\)/);
+ assert.match(identity,/\.overlay>\.modal>form>\.modalfoot/);
+ assert.match(identity,/min-height:46px/);
+});
