@@ -99,3 +99,17 @@ test('device-adaptive workspace keeps desktop navigation on tablets and computer
  assert.match(identity,/min-height:44px/);
  assert.match(identity,/font-size:16px!important/);
 });
+
+test('phone mode provides a native-style bottom navigation while desktop keeps its sidebar',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(html,/installMobileAppNavigation/);
+ assert.match(html,/hsMobileTabs/);
+ assert.match(html,/data-tab="dashboard"/);
+ assert.match(html,/data-tab="projects"/);
+ assert.match(html,/data-tab="items"/);
+ assert.match(html,/data-tab="expenses"/);
+ assert.match(html,/data-tab="more"/);
+ assert.match(identity,/\.hs-mobile-tabs/);
+ assert.match(identity,/safe-area-inset-bottom/);
+ assert.match(identity,/@media\(min-width:\s*761px\)/);
+});
