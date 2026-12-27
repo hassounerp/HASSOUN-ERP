@@ -45,7 +45,7 @@ test('unified HASSOUN design system is loaded after the existing theme and cover
   const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'hassoun-design-system.css'), 'utf8');
   assert.ok(html.includes('href="hassoun-design-system.css"'));
   assert.ok(html.indexOf('href="hassoun-design-system.css"') > html.indexOf('href="hs3d.css"'));
-  assert.equal((html.match(/href="hs3d\\.css"/g) || []).length, 1);
+  assert.equal(html.split('href="hs3d.css"').length - 1, 1);
   assert.ok(html.indexOf('href="hassoun-design-system.css"') < html.indexOf('</head>'));
   assert.ok(css.includes('--hs-canvas:#101114'));
   assert.ok(css.includes('--hs-accent:#d21f32'));
