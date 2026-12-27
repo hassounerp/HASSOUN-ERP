@@ -112,6 +112,34 @@ test('deletes using the current version and removes the row from cache', async (
   assert.deepEqual(sync.snapshot().clients, []);
 });
 
+test('delete watermark uses the incremented server version', async () => {
+  let phase = 0;
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async (path, method) => {
+      if (method === 'GET') {
+        phase++;
+        if (phase === 1) return {
+          records: [{ id: id1, data: { name: 'Before delete' }, version: 6, cursor: 12 }],
+          nextCursor: 12
+        };
+        // A delayed pre-delete update must not supersede the server's delete version 7.
+        return {
+          records: [{ id: id1, data: { name: 'Delayed update' }, version: 7, cursor: 13 }],
+          nextCursor: 13
+        };
+      }
+      if (method === 'DELETE') return null;
+      throw new Error('unexpected_request');
+    }
+  });
+
+  await sync.pullCollection('clients');
+  await sync.remove('clients', id1);
+  await sync.pullCollection('clients');
+  assert.deepEqual(sync.snapshot().clients, []);
+});
+
 test('reports delete version conflicts without removing the cached record', async () => {
   const sync = createCentralSync({
     collections: ['clients'],
