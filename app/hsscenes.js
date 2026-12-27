@@ -95,7 +95,7 @@ function create(){
  let quality=small?'balanced':'high';
  function applyQuality(mode){
   quality=mode==='high'?'high':'balanced';
-  const ratio=quality==='high'?(small?1.35:1.75):(small?.9:1.2);
+  const ratio=quality==='high'?(small?1.35:1.75):(small?0.9:1.2);
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio));
   const shadow=quality==='high'?(small?1024:2048):(small?512:1024);
   sun.shadow.mapSize.setScalar(shadow);
@@ -158,6 +158,7 @@ function create(){
    l.el.style.visibility=off?'hidden':'visible';if(!off){taken.push([x,y,bw,bh]);l.el.style.transform='translate('+(x-bw/2)+'px,'+Math.max(0,y-bh)+'px)'}}
  }
  const clock=()=>reduced?4:performance.now()/1000;
+ applyQuality(quality);
  function loop(now){raf=0;if(!el.isConnected||stored())return;raf=requestAnimationFrame(loop);if(!visible||document.hidden||now-last<32||reduced&&now-last<500)return;last=now;draw(clock())}
  function refresh(force){
   if(!id||stored())return;const items=collect(id),next=id+JSON.stringify(items);if(!force&&next===signature)return;signature=next;build(items);draw(clock());
