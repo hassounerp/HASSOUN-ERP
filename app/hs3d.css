@@ -64,3 +64,18 @@ body.hsw-lock{overflow:hidden}
 .hsw-chips button:hover{transform:translateY(-2px);border-color:rgba(255,80,105,.65)}
 @media(max-width:800px){.hsw-hint{max-width:calc(100% - 24px);bottom:8px;inset-inline-end:8px;font-size:10px;padding:6px 9px}.hsw-info{bottom:42px}}
 @media(prefers-reduced-motion:reduce){.hsw-top button,.hsw-label,.hsw-chips button{transition:none}.hsw-top button:hover,.hsw-chips button:hover{transform:none}}
+
+/* section scenes */
+.hsx{margin-bottom:14px;border:1px solid rgba(255,60,82,.35);border-radius:18px;overflow:hidden;background:#12141b;box-shadow:0 0 28px rgba(255,31,62,.14);color:#eef1f7}
+.hsx-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1a1d27}
+.hsx-bar b{font-size:14px}.hsx-count{margin-inline-end:auto;font-size:12px;color:#aab3c5}
+.hsx button{font:inherit;cursor:pointer;color:#eef1f7}
+.hsx-bar button{background:#252a37;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:4px 12px;font-size:12px}
+.hsx-view{position:relative;height:320px}
+.hsx-view>canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.hsx.off .hsx-view{display:none}.hsx.off .hsx-count{visibility:hidden}
+.hsx.full{position:fixed;inset:0;z-index:1000;margin:0;border-radius:0;display:flex;flex-direction:column}
+.hsx.full .hsx-view{flex:1;height:auto}.hsx.full>.hsx-view>canvas{touch-action:none}
+.hsx .hsw-info{max-height:88%}
+@media(max-width:800px){.hsx-view{height:240px}}
+@media print{.hsx,.hsw{display:none!important}}

@@ -31,10 +31,8 @@ function model(){
    paid:list('clientPayments').filter(x=>x.project===p.name).reduce((s,x)=>s+num(x.amount),0),
    spent:list('expenses').filter(x=>x.project===p.name).reduce((s,x)=>s+num(x.amount),0)};
  }).sort((a,b)=>(b.running-a.running));
- const stock={};
- list('items').forEach(i=>stock[i.name]={name:i.name,min:num(i.min),q:num(i.openingQty)});
- list('purchases').forEach(r=>{(stock[r.item]=stock[r.item]||{name:r.item,min:0,q:0}).q+=num(r.qty)});
- list('issues').forEach(r=>{const o=stock[r.item];if(o)o.q+=r.type==='مرتجع'?num(r.qty):-num(r.qty)});
+ const stock=typeof stockData==='function'&&!demo?Object.fromEntries(Object.entries(stockData()).map(([name,o])=>[name,{name,min:num(o.min),q:num(o.q)}])):{};
+ if(demo){list('items').forEach(i=>stock[i.name]={name:i.name,min:num(i.min),q:0});list('purchases').forEach(r=>{stock[r.item].q+=num(r.qty)})}
  const items=Object.values(stock),low=items.filter(i=>i.q<=i.min);
  const equipment=list('equipment').map(e=>({name:e.name||'معدة',condition:e.condition||'—',repair:/صيانة/.test(e.condition||''),off:/خارج/.test(e.condition||'')}));
  const now=today(),present=new Set();
@@ -313,6 +311,8 @@ function attach(){
  if(!world){world=create()||false;if(!world)return}
  content.insertBefore(world.el,hero);hero.classList.add('has-world');world.start();world.refresh();world.draw();
 }
+// Shared builders for the per-section scenes (hsscenes.js).
+window.HSKit={T,small,reduced,std,lit,glass,chrome,rubber,red,paint,box,cyl,group,person,truck,building,wheel,textures};
 let queued=false;
 new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;attach()})}}).observe(document.body,{childList:true,subtree:true});
 attach();

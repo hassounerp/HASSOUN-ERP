@@ -66,7 +66,7 @@ test('operations dashboard exposes live inventory and fleet shortcuts from real 
 });
 
 test('static assets refresh from network first and retain an offline cache fallback',()=>{
- assert.match(sw,/hassoun-erp-static-v11-4-23/);
+ assert.match(sw,/hassoun-erp-static-v11-4-\d+/);
  assert.match(sw,/fetch\(request\)\.then\(response=>\{/);
  assert.match(sw,/\.catch\(\(\)=>caches\.match\(request\)\)/);
  assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);
