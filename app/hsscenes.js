@@ -185,7 +185,10 @@ function create(){
 function attach(){
  const content=document.getElementById('content');if(!content)return;
  const page=typeof active==='string'?active:'';
- if(!page||page==='dashboard'||!content.firstElementChild){if(stage&&!stage.el.isConnected)stage.leaveFull();return}
+ if(!page||page==='dashboard'||!content.firstElementChild){
+  if(stage){stage.leaveFull();if(stage.el.isConnected)stage.el.remove()}
+  return
+ }
  if(stage===false||stage&&stage.el.parentElement===content&&stage.el.dataset.page===page)return;
  if(!stage){stage=create()||false;if(!stage)return}
  stage.leaveFull();stage.el.dataset.page=page;content.insertBefore(stage.el,content.firstChild);stage.show(page);
