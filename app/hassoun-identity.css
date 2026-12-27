@@ -376,3 +376,64 @@ main,.content{min-width:0;max-width:100%}
 .hs-connection[data-state="checking"]{color:#78baff}
 @media(max-width:760px){.hs-connection{font-size:10px;padding:6px 8px}.topright .hd-word{display:none}}
 @media(prefers-reduced-motion:no-preference){.hs-connection[data-state="checking"]:before{animation:hs-connection-pulse 1.2s ease-in-out infinite}@keyframes hs-connection-pulse{50%{opacity:.35;transform:scale(.75)}}}
+
+
+/* ---- Device-adaptive workspace: phone app / desktop ERP ----
+   Phones use a touch-first drawer layout. Tablets keep a compact persistent
+   navigation rail. Desktop keeps the full ERP sidebar and wide workspace. */
+@media (min-width:761px){
+  .shell{
+    display:grid!important;
+    grid-template-columns:clamp(220px,20vw,264px) minmax(0,1fr)!important;
+    min-height:100dvh!important;
+  }
+  .side{
+    position:sticky!important;top:0!important;right:auto!important;left:auto!important;
+    inset-inline-start:auto!important;width:auto!important;height:100dvh!important;
+    max-height:100dvh!important;transform:none!important;overflow-y:auto!important;
+    z-index:4!important;
+  }
+  .side.open{right:auto!important}
+  .mobilemenu{display:none!important}
+  main{width:auto!important;min-width:0!important}
+  .top{
+    min-height:72px!important;height:auto!important;flex-wrap:nowrap!important;
+    align-items:center!important;padding:12px clamp(16px,2vw,30px)!important;
+  }
+  .top>div:first-child{width:auto!important;flex:1 1 auto!important}
+  .topright{width:auto!important;flex:0 1 auto!important;justify-content:flex-start!important}
+  .topright .hs-connection{order:initial;flex:0 1 auto}
+  .content{width:100%!important;max-width:1840px!important;margin-inline:auto!important}
+}
+@media (min-width:761px) and (max-width:1100px){
+  .shell{grid-template-columns:220px minmax(0,1fr)!important}
+  .side{padding:18px 10px!important}
+  .brand{gap:8px!important;padding-inline:5px!important}
+  .brand b{font-size:14px!important}
+  .nav button{gap:8px!important;padding:10px 8px!important;font-size:12px}
+  .navlabel{margin-inline:7px!important}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .top{padding-inline:16px!important}
+  .topright{gap:6px!important}
+  .topright .btn{font-size:11px!important;padding-inline:9px!important}
+  .content{padding:18px!important}
+}
+@media (max-width:760px){
+  .shell{display:block!important;min-height:100dvh!important}
+  .side{
+    position:fixed!important;z-index:10020!important;top:0!important;bottom:0!important;
+    right:-290px!important;left:auto!important;width:min(280px,86vw)!important;
+    height:100dvh!important;max-height:100dvh!important;overflow-y:auto!important;
+    padding:calc(16px + var(--hs-safe-top,0px)) 12px calc(22px + var(--hs-safe-bottom,0px))!important;
+    transition:right .22s ease!important;
+  }
+  .side.open{right:0!important}
+  .mobilemenu{display:inline-flex!important;min-width:44px!important;min-height:44px!important}
+  .top{position:sticky!important;top:0!important;z-index:15!important}
+  .content{padding:14px 11px calc(22px + var(--hs-safe-bottom,0px))!important}
+  .nav button{min-height:46px!important}
+  .btn,.quick button{min-height:44px}
+  .formgrid{gap:12px!important}
+  .field input,.field select,.field textarea{min-height:44px!important;font-size:16px!important}
+  .tablewrap{border-radius:10px;overscroll-behavior-x:contain}
+}
