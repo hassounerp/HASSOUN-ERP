@@ -89,6 +89,26 @@ function summarizeBalanceSheet(rows, earningsValue) {
   };
 }
 
+function summarizeIncomeStatement(rows) {
+  if (!Array.isArray(rows)) throw new TypeError('invalid_income_statement_rows');
+  let revenue = 0n;
+  let expenses = 0n;
+  for (const row of rows) {
+    if (!row || (row.account_type !== 'revenue' && row.account_type !== 'expense')) {
+      throw new TypeError('invalid_income_statement_account');
+    }
+    const net = toBigCents(row.net_amount);
+    if (net === null) throw new TypeError('invalid_income_statement_amount');
+    if (row.account_type === 'revenue') revenue += net;
+    else expenses -= net;
+  }
+  return {
+    revenue: formatBigCents(revenue),
+    expenses: formatBigCents(expenses),
+    netIncome: formatBigCents(revenue - expenses)
+  };
+}
+
 function validDate(value) {
   if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
   const d = new Date(value + 'T00:00:00.000Z');
@@ -386,4 +406,4 @@ function validateAccountUpdate(input, current) {
   return { ok: true, account: { code: current.code, name, parentCode, isActive: hasActive ? input.isActive : current.is_active } };
 }
 
-module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildClientCertificateJournal, buildSubcontractCertificateJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal, summarizeBalanceSheet };
+module.exports = { ACCOUNT_TYPES, JOURNAL_SOURCE_MODULES, toCents, toBigCents, formatBigCents, validDate, validateAccount, validateAccountUpdate, validatePeriod, validateJournal, validateJournalSource, buildClientReceiptJournal, buildClientCertificateJournal, buildSubcontractCertificateJournal, buildExpenseJournal, buildSupplierPaymentJournal, buildSubcontractorPaymentJournal, buildPurchaseJournal, buildTransferJournal, buildChequeSettlementJournal, buildReturnedChequeReversalJournal, summarizeBalanceSheet, summarizeIncomeStatement };
