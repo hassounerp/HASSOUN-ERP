@@ -130,3 +130,18 @@ test('record forms use a safe-area-aware mobile bottom sheet with reachable save
  assert.match(identity,/\.overlay>\.modal>form>\.modalfoot/);
  assert.match(identity,/min-height:46px/);
 });
+
+test('ERP reports print as complete pages instead of clipped scroll containers',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/@media print\{\s*\.tablewrap/);
+ assert.match(identity,/overflow:visible!important;max-height:none!important/);
+ assert.match(identity,/display:table-header-group!important/);
+ assert.match(identity,/break-inside:avoid!important/);
+});
+
+test('keyboard focus remains clearly visible and touch controls avoid delayed taps',()=>{
+ const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
+ assert.match(identity,/:where\(button,a,\[role="button"\],input,select,textarea,\[tabindex\]\):focus-visible/);
+ assert.match(identity,/touch-action:manipulation/);
+ assert.match(identity,/@media\(prefers-reduced-motion:reduce\)/);
+});
