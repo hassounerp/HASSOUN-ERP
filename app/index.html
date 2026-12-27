@@ -417,7 +417,9 @@ window.addEventListener('offline',()=>setCentralConnectionState('offline','غي�
 window.addEventListener('online',()=>{setCentralConnectionState('checking','جارٍ إعادة الاتصال');refreshCentralData()});
 let centralRefreshTimer=null,centralRefreshBusy=false,centralRefreshErrorShown=false;
 async function refreshCentralData(){
- if(AUTH_MODE!=='server'||!centralSyncClient||centralRefreshBusy||document.hidden)return;\n if(!navigator.onLine){setCentralConnectionState('offline','غير متصل');return;}\n setCentralConnectionState('checking','جارٍ تحديث البيانات');
+ if(AUTH_MODE!=='server'||!centralSyncClient||centralRefreshBusy||document.hidden)return;
+ if(!navigator.onLine){setCentralConnectionState('offline','غير متصل');return;}
+ setCentralConnectionState('checking','جارٍ تحديث البيانات');
  centralRefreshBusy=true;
  try{
   const identity=await centralRequest('/api/v1/auth/me','GET');
