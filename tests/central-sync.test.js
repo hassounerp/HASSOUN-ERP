@@ -112,6 +112,29 @@ test('deletes using the current version and removes the row from cache', async (
   assert.deepEqual(sync.snapshot().clients, []);
 });
 
+test('reports delete version conflicts without removing the cached record', async () => {
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async (path, method) => {
+      if (method === 'GET') return {
+        records: [{ id: id1, data: { name: 'Protected client' }, version: 6, cursor: 12 }],
+        nextCursor: 12
+      };
+      const error = new Error('version_conflict');
+      error.status = 409;
+      throw error;
+    }
+  });
+
+  await sync.pullCollection('clients');
+  await assert.rejects(sync.remove('clients', id1), error =>
+    error instanceof SyncError && error.code === 'version_conflict' && error.status === 409);
+  assert.deepEqual(sync.snapshot().clients, [
+    { name: 'Protected client', _syncId: id1 }
+  ]);
+  assert.deepEqual(sync.metadata('clients', id1), { version: 6, cursor: 12 });
+});
+
 test('rejects malformed pages and cursor regressions', async () => {
   const sync = createCentralSync({ collections: ['clients'], request: async () => ({ records: [], nextCursor: -1 }) });
   await assert.rejects(sync.pullCollection('clients'), e => e.code === 'invalid_sync_page');
