@@ -10,6 +10,8 @@ test('dashboard workforce and finance KPIs interpolate live record counts',()=>{
  assert.ok(html.includes("<strong>${craftsmen.length.toLocaleString('ar-EG')}</strong>"));
  assert.ok(html.includes("<small>${labor.length.toLocaleString('ar-EG')} سجل تشغيل عمالة</small>"));
  assert.ok(html.includes("<strong>${financeActivity.toLocaleString('ar-EG')}</strong>"));
+ assert.ok(html.includes("<strong>${project.length.toLocaleString('ar-EG')}</strong>"));
+ assert.ok(html.includes("<small>${open.toLocaleString('ar-EG')} مشروع قيد التنفيذ</small>"));
  assert.ok(html.includes("<small>${clientPayments.length.toLocaleString('ar-EG')} تحصيل · ${expenses.length.toLocaleString('ar-EG')} مصروف</small>"));
 });
 test('mobile app navigation keeps the correct primary tab selected for nested ERP sections',()=>{
