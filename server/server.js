@@ -1578,9 +1578,9 @@ app.get('/api/v1/accounting/reports/income-statement', currentSession, async (re
       WHERE a.account_type IN ('revenue','expense') AND j.journal_date BETWEEN $1 AND $2
       GROUP BY a.code ORDER BY a.account_type,a.code
     `,[from,to]);
-    const revenue=q.rows.filter(x=>x.account_type==='revenue').reduce((s,x)=>s+accounting.toBigCents(x.net_amount),0n);
-    const expenses=q.rows.filter(x=>x.account_type==='expense').reduce((s,x)=>s-accounting.toBigCents(x.net_amount),0n);
-    res.json({from,to,lines:q.rows,revenue:accounting.formatBigCents(revenue),expenses:accounting.formatBigCents(expenses),netIncome:accounting.formatBigCents(revenue-expenses)});
+    const totals=accounting.summarizeIncomeStatement(q.rows);
+    res.setHeader('Cache-Control','no-store');
+    res.json({from,to,lines:q.rows,...totals});
   } catch(e){next(e)}
 });
 app.get('/api/v1/accounting/reports/general-ledger/:code', currentSession, async (req, res, next) => {
