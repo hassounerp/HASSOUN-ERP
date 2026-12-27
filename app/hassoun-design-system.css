@@ -1,0 +1,132 @@
+/* HASSOUN ERP — unified enterprise design layer
+   Dark industrial / graphite / crimson / silver. Presentation only: no business logic changes. */
+:root{
+  color-scheme:dark;
+  --hs-canvas:#101114;
+  --hs-surface:#191a1f;
+  --hs-surface-raised:#202228;
+  --hs-surface-soft:#252830;
+  --hs-border:#343740;
+  --hs-border-strong:#484c57;
+  --hs-text:#f0f1f4;
+  --hs-text-soft:#c2c5cc;
+  --hs-muted:#9297a2;
+  --hs-accent:#d21f32;
+  --hs-accent-hover:#ef3348;
+  --hs-accent-soft:rgba(210,31,50,.14);
+  --hs-success:#55c98b;
+  --hs-warning:#f0b65d;
+  --hs-danger:#f06b76;
+  --hs-radius-sm:10px;
+  --hs-radius-md:14px;
+  --hs-radius-lg:19px;
+  --hs-shadow:0 14px 38px rgba(0,0,0,.28);
+  --hs-shadow-raised:0 20px 55px rgba(0,0,0,.38);
+  --hs-focus:0 0 0 3px rgba(210,31,50,.28);
+  accent-color:var(--hs-accent);
+}
+html{background:var(--hs-canvas);scroll-behavior:smooth;scroll-padding-top:92px}
+body{min-width:320px;background:radial-gradient(ellipse at 82% -18%,rgba(210,31,50,.11),transparent 43%),var(--hs-canvas);color:var(--hs-text);text-rendering:optimizeLegibility}
+button,input,select,textarea{font:inherit}
+button{ -webkit-tap-highlight-color:transparent }
+button:focus-visible,a:focus-visible,[role="button"]:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid #ff7886;outline-offset:2px;box-shadow:var(--hs-focus)
+}
+::selection{background:rgba(210,31,50,.45);color:#fff}
+.shell{grid-template-columns:264px minmax(0,1fr);min-height:100dvh}
+.side{border-inline-end:1px solid var(--hs-border);box-shadow:10px 0 34px rgba(0,0,0,.2)}
+.brand{min-height:74px}
+.brand b{font-size:16px;font-weight:850;letter-spacing:.45px}
+.nav button{min-height:42px;border:1px solid transparent;transition:background .18s ease,border-color .18s ease,color .18s ease}
+.nav button.active{border-color:rgba(210,31,50,.28)}
+.top{min-height:72px;border-bottom:1px solid var(--hs-border);gap:14px}
+.top h1{font-size:clamp(16px,1.4vw,20px);line-height:1.4}
+.topright{min-width:0;flex-wrap:wrap}
+.content{width:100%;max-width:1840px;padding:clamp(16px,2.2vw,32px)}
+.welcome{gap:14px;flex-wrap:wrap}
+.welcome h2{font-size:clamp(20px,2vw,27px);line-height:1.4}
+.welcome p{line-height:1.8}
+.cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.stat,.panel{border:1px solid var(--hs-border);border-radius:var(--hs-radius-md);box-shadow:var(--hs-shadow);background:linear-gradient(145deg,var(--hs-surface-raised),var(--hs-surface))}
+.stat{min-width:0;transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.stat:hover{border-color:rgba(210,31,50,.34);box-shadow:var(--hs-shadow-raised)}
+.stat .num{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.panel{overflow:hidden}
+.panelhead{gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hs-border)}
+.panelhead h3{line-height:1.5}
+.pagegrid{align-items:start;gap:16px}
+.tablewrap{max-width:100%;overscroll-behavior-inline:contain}
+table{font-variant-numeric:tabular-nums}
+table th{position:sticky;top:0;z-index:1;background:#25272e;color:#d9dbe1}
+table td,table th{padding:12px 15px;line-height:1.55}
+tbody tr{transition:background .15s ease}
+tbody tr:hover{background:rgba(210,31,50,.075)}
+.btn{min-height:40px;border-radius:var(--hs-radius-sm);font-weight:750;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+.btn:active{transform:translateY(1px)}
+.btn.secondary{border:1px solid var(--hs-border-strong)}
+.btn.small{min-height:34px}
+.toolbar{gap:9px}
+.search{min-height:42px;max-width:100%}
+input,select,textarea,.search,.field input,.field select,.field textarea{
+  max-width:100%;min-height:40px;border-radius:var(--hs-radius-sm)!important
+}
+textarea{line-height:1.7;resize:vertical}
+.field{min-width:0}
+.field label{display:block;margin-bottom:7px;font-weight:700;line-height:1.5}
+.modal{max-width:min(960px,calc(100vw - 28px));max-height:min(88dvh,900px);overflow:auto;border-radius:var(--hs-radius-lg);box-shadow:var(--hs-shadow-raised)}
+.modalhead,.modalfoot{position:sticky;z-index:2;background:var(--hs-surface)}
+.modalhead{top:0}
+.modalfoot{bottom:0}
+.toast{max-width:min(420px,calc(100vw - 28px));border-radius:12px}
+.empty{padding:clamp(28px,5vw,52px) 16px;line-height:1.8}
+.tag{font-weight:750;white-space:nowrap}
+#content{min-width:0}
+#content>*{min-width:0}
+img,svg,canvas,video{max-width:100%}
+@media(max-width:1280px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pagegrid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  html{scroll-padding-top:78px}
+  .content{padding:15px 12px}
+  .top{padding-inline:13px}
+  .topright{gap:7px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .stat{padding:14px 12px}
+  .stat .num{font-size:clamp(19px,5vw,25px)}
+  .panelhead{padding:14px}
+  table td,table th{padding:10px 11px;font-size:11px}
+  .toolbar{width:100%}
+  .toolbar .search{flex:1 1 180px;width:100%;min-width:0}
+  .modal{width:calc(100vw - 20px);max-width:none;max-height:90dvh}
+}
+@media(max-width:420px){
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .welcome h2{font-size:19px}
+  .top h1{font-size:15px}
+  .topright .btn{padding:7px 9px}
+  .panelhead{align-items:flex-start}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .panel{transition:border-color .2s ease,box-shadow .2s ease}
+  .panel:hover{border-color:#444853}
+  .nav button:hover{transform:translateX(-2px)}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media(forced-colors:active){
+  .panel,.stat,.btn,.tag,.hs-connection{border:1px solid CanvasText}
+  .nav button:focus-visible,.btn:focus-visible{outline:2px solid Highlight}
+}
+@media print{
+  html,body{background:#fff!important;color:#111!important}
+  .side,.top,.toolbar,.btn,.hs-command,.hs-operations-deck{display:none!important}
+  .shell{display:block!important}
+  .content{max-width:none;padding:0}
+  .panel,.stat{box-shadow:none;border:1px solid #bbb;background:#fff;color:#111;break-inside:avoid}
+  table th{position:static;background:#eee;color:#111}
+  table td{color:#111}
+}
