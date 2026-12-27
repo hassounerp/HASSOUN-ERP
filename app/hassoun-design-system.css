@@ -189,3 +189,55 @@ input,select,textarea{scroll-margin-block:100px}
 @media(prefers-reduced-motion:reduce){
   .hs-connection[data-state="checking"]::before{animation:none}
 }
+
+
+/* HASSOUN ERP — cinematic 3D interaction polish (additive, data-safe) */
+:root{
+  --hs-depth-shadow:0 24px 55px rgba(0,0,0,.34);
+  --hs-crimson-glow:0 0 28px rgba(210,31,50,.16);
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .cards .stat{
+    transform-style:preserve-3d;
+    perspective:900px;
+    transition:transform .28s cubic-bezier(.2,.75,.25,1),border-color .28s ease,box-shadow .28s ease;
+    will-change:transform;
+  }
+  .cards .stat:hover{
+    transform:translateY(-5px) rotateX(2deg) rotateY(-2deg);
+    border-color:rgba(239,51,72,.52);
+    box-shadow:var(--hs-depth-shadow),var(--hs-crimson-glow);
+  }
+  .cards .stat .badgeicon{
+    transform:translateZ(12px);
+    transition:transform .28s ease,box-shadow .28s ease;
+  }
+  .cards .stat:hover .badgeicon{
+    transform:translateZ(20px) scale(1.08);
+    box-shadow:0 8px 22px rgba(210,31,50,.2);
+  }
+  .quick button,.shop-tabs button{
+    transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
+  }
+  .quick button:hover,.shop-tabs button:hover{
+    transform:translateY(-3px);
+    box-shadow:0 12px 26px rgba(0,0,0,.22),0 0 18px rgba(210,31,50,.12);
+  }
+}
+.stat .num,.hsw-label b,.hsx-count{
+  font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
+}
+.hsw-view,.hsx-view{
+  background-image:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.055),transparent 58%);
+}
+.hsw-live{display:inline-flex;align-items:center;gap:7px}
+.hsw-live::first-letter{color:var(--hs-success)}
+@media(max-width:760px){
+  .cards .stat{min-height:112px}
+  .hsw-view{border-radius:16px}
+  .hsx{border-radius:15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .cards .stat,.cards .stat .badgeicon,.quick button,.shop-tabs button{transition:none!important;transform:none!important}
+}
