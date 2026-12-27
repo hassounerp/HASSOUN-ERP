@@ -104,11 +104,11 @@ test('phone mode provides a native-style bottom navigation while desktop keeps i
  const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
  assert.match(html,/installMobileAppNavigation/);
  assert.match(html,/hsMobileTabs/);
- assert.match(html,/data-tab="dashboard"/);
- assert.match(html,/data-tab="projects"/);
- assert.match(html,/data-tab="items"/);
- assert.match(html,/data-tab="expenses"/);
- assert.match(html,/data-tab="more"/);
+ assert.match(html,/id:'dashboard',label:'الرئيسية'/);
+ assert.match(html,/id:'projects',label:'المشروعات'/);
+ assert.match(html,/id:'items',label:'المخازن'/);
+ assert.match(html,/id:'expenses',label:'المصروفات'/);
+ assert.match(html,/id:'more',label:'المزيد'/);
  assert.match(identity,/\.hs-mobile-tabs/);
  assert.match(identity,/safe-area-inset-bottom/);
  assert.match(identity,/@media\(min-width:\s*761px\)/);
