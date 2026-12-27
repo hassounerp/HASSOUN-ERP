@@ -468,3 +468,69 @@ main,.content{min-width:0;max-width:100%}
 }
 @media(min-width:761px){.hs-mobile-tabs{display:none!important}}
 @media(prefers-reduced-motion:reduce){.hs-mobile-tabs *{transition:none!important}}
+
+/* ---- ergonomic data workspace: readable tables and touch-first record sheets ---- */
+.tablewrap{
+  position:relative;
+  overflow:auto;
+  scrollbar-gutter:stable;
+  border:1px solid #ffffff0d;
+  border-radius:12px;
+  -webkit-overflow-scrolling:touch;
+}
+.tablewrap table{border-collapse:separate;border-spacing:0}
+.tablewrap thead th{z-index:3;box-shadow:0 1px 0 #ffffff16}
+.tablewrap tbody tr:focus-within{background:rgba(200,1,1,.12)}
+.tablewrap td.actions{white-space:normal;min-width:150px}
+.tablewrap td.actions .btn{margin:2px}
+@media(min-width:1101px){
+  .tablewrap{max-height:min(68vh,760px)}
+  .tablewrap thead th{top:0}
+}
+@media(max-width:760px){
+  .tablewrap{max-width:calc(100vw - 24px);overscroll-behavior-x:contain}
+  .tablewrap table{min-width:max-content}
+  .tablewrap th:first-child,.tablewrap td:first-child{
+    position:sticky;right:0;z-index:2;
+    background:#202126;
+    box-shadow:-5px 0 9px -8px #000;
+  }
+  .tablewrap thead th:first-child{z-index:4;background:#292b32}
+  .tablewrap tbody tr:hover td:first-child{background:#2b2023}
+  .tablewrap td.actions{min-width:190px;max-width:260px}
+  .toolbar{align-items:stretch}
+  .toolbar>.btn{flex:1 1 auto}
+  .overlay{
+    align-items:flex-end!important;
+    justify-content:center!important;
+    padding:0!important;
+  }
+  .overlay>.modal{
+    width:100%!important;max-width:none!important;
+    max-height:calc(100dvh - var(--hs-safe-top,0px))!important;
+    height:auto;min-height:min(58dvh,440px);
+    margin:0!important;border-radius:20px 20px 0 0!important;
+    border-bottom:0!important;
+    padding-bottom:var(--hs-safe-bottom,0px);
+    overscroll-behavior:contain;
+  }
+  .overlay>.modal>.modalhead{
+    position:sticky;top:0;z-index:5;
+    padding-top:14px;
+    background:#1e1e1e;
+  }
+  .overlay>.modal>form>.formgrid{padding:14px 16px 22px}
+  .overlay>.modal>form>.modalfoot{
+    position:sticky;bottom:0;z-index:5;
+    display:flex;gap:9px;padding:12px 16px;
+    background:#1e1e1e;border-top:1px solid #ffffff18;
+  }
+  .overlay>.modal>form>.modalfoot .btn{flex:1;min-height:46px}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px){
+  .overlay>.modal{min-height:0;max-height:calc(100dvh - var(--hs-safe-top,0px))!important}
+  .overlay>.modal>.modalhead,.overlay>.modal>form>.modalfoot{position:static}
+}
+@media(prefers-reduced-motion:reduce){
+  .tablewrap tbody tr{transition:none!important}
+}
