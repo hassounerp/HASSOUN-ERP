@@ -1386,35 +1386,49 @@ navBuild();render();
 (function installMobileAppNavigation(){
  if(document.getElementById('hsMobileTabs'))return;
  const tabs=[
-  {id:'dashboard',label:'الرئيسية',icon:'⌂'},
-  {id:'projects',label:'المشروعات',icon:'▦'},
-  {id:'items',label:'المخازن',icon:'▤'},
-  {id:'expenses',label:'المصروفات',icon:'↗'},
-  {id:'more',label:'المزيد',icon:'☰'}
+  {id:'dashboard',label:'الرئيسية',icon:'⌂',matches:['dashboard']},
+  {id:'projects',label:'المشروعات',icon:'▦',matches:['projects','projectItems','projectCosts','projectPayments','progressPayments']},
+  {id:'items',label:'المخازن',icon:'▤',matches:['items','warehouses','stockMoves','inventoryMoves','equipment','equipmentMoves','issues']},
+  {id:'expenses',label:'المصروفات',icon:'↗',matches:['expenses','clientPayments','supplierPayments','treasury','banks','ledger','accounting','reports']},
+  {id:'more',label:'المزيد',icon:'☰',matches:[]}
  ];
  const bar=document.createElement('nav');
  bar.id='hsMobileTabs';bar.className='hs-mobile-tabs';
  bar.setAttribute('aria-label','التنقل الرئيسي للهاتف');
- bar.innerHTML=tabs.map(tab=>'<button type="button" data-tab="'+tab.id+'" '+(tab.id==='dashboard'?'aria-current="page"':'')+'><span class="hs-tab-icon" aria-hidden="true">'+tab.icon+'</span><span>'+tab.label+'</span></button>').join('');
+ bar.innerHTML=tabs.map(tab=>'<button type="button" data-tab="'+tab.id+'" aria-label="'+tab.label+'" '+(tab.id==='dashboard'?'aria-current="page"':'')+'><span class="hs-tab-icon" aria-hidden="true">'+tab.icon+'</span><span>'+tab.label+'</span></button>').join('');
  document.body.appendChild(bar);
- bar.addEventListener('click',event=>{
-  const button=event.target.closest('button[data-tab]');if(!button)return;
-  const id=button.dataset.tab;
-  if(id==='more'){if(typeof toggleSide==='function')toggleSide();return;}
-  if(typeof go==='function')go(id);
- });
+ const side=document.getElementById('side');
  const sync=()=>{
   const current=typeof active==='string'?active:'dashboard';
+  const primary=tabs.find(tab=>tab.id!=='more'&&tab.matches.includes(current));
   bar.querySelectorAll('button[data-tab]').forEach(button=>{
-   const selected=button.dataset.tab===current;
+   const selected=primary?button.dataset.tab===primary.id:button.dataset.tab==='more'&&current!=='dashboard';
    if(selected)button.setAttribute('aria-current','page');
    else button.removeAttribute('aria-current');
   });
+  const more=bar.querySelector('[data-tab="more"]');
+  if(more)more.setAttribute('aria-expanded',String(!!side?.classList.contains('open')));
  };
+ bar.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-tab]');if(!button)return;
+  const id=button.dataset.tab;
+  if(id==='more'){
+   if(typeof toggleSide==='function')toggleSide();
+   sync();
+   return;
+  }
+  if(typeof go==='function')go(id);
+  if(side?.classList.contains('open'))side.classList.remove('open');
+  sync();
+ });
  const originalGo=window.go;
  if(typeof originalGo==='function'&&!originalGo.__hsMobileWrapped){
   const wrapped=function(id){const result=originalGo.apply(this,arguments);sync();return result;};
   wrapped.__hsMobileWrapped=true;window.go=wrapped;
+ }
+ if(side){
+  const sideObserver=new MutationObserver(sync);
+  sideObserver.observe(side,{attributes:true,attributeFilter:['class']});
  }
  sync();
  window.addEventListener('pageshow',sync);
