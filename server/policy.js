@@ -3,8 +3,8 @@
 const ADMIN_ONLY = new Set(['users', 'audit', 'settings', 'backup']);
 const ROLE_WRITE = {
   admin: ['*'],
-  accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts'],
-  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves','materialRequests'],
+  accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts','shopSales','shopReceipts'],
+  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves','materialRequests','shopSales','shopReceipts'],
   hr: ['craftsmen','labor','employees','attendance','payroll','workerPunches','materialRequests'],
   viewer: [],
   worker: []
@@ -13,8 +13,8 @@ const ROLE_WRITE = {
 // additional read/write/delete access explicitly from the admin screen.
 const ROLE_READ = {
   admin: ['*'],
-  accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts','suppliers','items'],
-  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves','materialRequests'],
+  accountant: ['clients','projects','projectItems','clientPayments','clientCertificates','expenses','subcontracts','subPayments','subcontractCertificates','supplierPayments','transfers','cheques','payroll','accounts','suppliers','items','shopSales','shopReceipts'],
+  storekeeper: ['suppliers','items','purchases','issues','equipment','equipmentMoves','materialRequests','shopSales','shopReceipts'],
   hr: ['craftsmen','labor','employees','attendance','payroll','workerPunches','materialRequests'],
   viewer: ['*'],
   worker: []
@@ -23,7 +23,7 @@ const COLLECTIONS = new Set([
   'clients','projects','projectItems','clientPayments','suppliers','items','purchases','issues',
   'craftsmen','labor','employees','attendance','payroll','expenses','subcontracts','subPayments',
   'cheques','equipment','equipmentMoves','supplierPayments','clientCertificates','subcontractCertificates','accounts','transfers','quotations',
-  'boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance','workerPunches','materialRequests'
+  'boq','changeOrders','tasks','siteDiary','projectControl','quality','safety','documents','maintenance','workerPunches','materialRequests','shopSales','shopReceipts'
 ]);
 
 function allowedCollection(name) {

@@ -11,6 +11,7 @@ const { can, allowedCollection, ROLE_READ, ROLE_WRITE } = require('./policy');
 const { validPermissions, isUuid, parseLimit, validateCompanySettings, validateEmployeeProfile } = require('./validation');
 const userManagement = require('./user-management');
 const { registerWorkerRoutes, workerMayAccess } = require('./worker');
+const { registerShopRoutes, SHOP_COLLECTIONS } = require('./shop');
 const inventory = require('./inventory');
 const projectCosting = require('./project-costing');
 const { journalSourceModule, hasSourceJournal, isChequeReturnTransition } = require('./journal-integrity');
@@ -274,12 +275,15 @@ app.post('/api/v1/records/:collection', checkOrigin, writeLimiter, currentSessio
     const data = body.data;
     if (!isUuid(String(id || ''))) return fail(res, 400, 'invalid_id');
     if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(res, 400, 'invalid_record');
+    // Shop documents and their stock movements are only written by the shop routes.
+    if (SHOP_COLLECTIONS.includes(collection) || data.saleId) return fail(res, 405, 'use_shop_routes');
     if (['items','purchases','issues'].includes(collection)) {
       const checkedInventory = inventory.validateInventoryRecord(collection, data);
       if (!checkedInventory.ok) return fail(res, 400, checkedInventory.error);
     }
     await client.query('BEGIN');
     const old = await client.query('SELECT version,payload FROM hs_records WHERE collection=$1 AND record_id=$2 FOR UPDATE', [collection, id]);
+    if (old.rowCount && old.rows[0].payload.saleId) { await client.query('ROLLBACK'); return fail(res, 405, 'use_shop_routes'); }
     if (collection === 'suppliers') {
       const name = typeof data.name === 'string' ? data.name.trim() : '';
       if (!name || name.length > 160) { await client.query('ROLLBACK'); return fail(res, 400, 'invalid_supplier_name'); }
@@ -373,7 +377,12 @@ app.delete('/api/v1/records/:collection/:id', checkOrigin, writeLimiter, current
     if (!can(req.user, collection, 'd')) return fail(res, 403, 'forbidden');
     const expected = Number(req.get('if-match'));
     if (!Number.isInteger(expected) || expected < 1) return fail(res, 428, 'if_match_required');
+    if (SHOP_COLLECTIONS.includes(collection)) return fail(res, 405, 'use_shop_routes');
     await client.query('BEGIN');
+    if (collection === 'issues') {
+      const sold = await client.query("SELECT 1 FROM hs_records WHERE collection='issues' AND record_id=$1 AND payload ? 'saleId'", [id]);
+      if (sold.rowCount) { await client.query('ROLLBACK'); return fail(res, 405, 'use_shop_routes'); }
+    }
     if (['items','purchases','issues'].includes(collection)) {
       const movement = await client.query('SELECT payload FROM hs_records WHERE collection=$1 AND record_id=$2 AND deleted_at IS NULL FOR UPDATE', [collection,id]);
       if (!movement.rowCount) { await client.query('ROLLBACK'); return fail(res,409,'version_conflict_or_missing'); }
@@ -426,7 +435,7 @@ app.post('/api/v1/migration/preview', checkOrigin, writeLimiter, currentSession,
     const seen = new Set();
     let duplicateKeysInBatch = 0;
     for (const item of records) {
-      if (!item || !allowedCollection(item.collection)) return fail(res, 400, 'invalid_collection');
+      if (!item || !allowedCollection(item.collection) || SHOP_COLLECTIONS.includes(item.collection)) return fail(res, 400, 'invalid_collection');
       if (typeof item.legacyId !== 'string' || item.legacyId.length < 1 || item.legacyId.length > 200) return fail(res, 400, 'invalid_legacy_id');
       if (!item.data || typeof item.data !== 'object' || Array.isArray(item.data)) return fail(res, 400, 'invalid_record');
       if (Buffer.byteLength(JSON.stringify(item.data), 'utf8') > 64 * 1024) return fail(res, 413, 'record_too_large');
@@ -468,7 +477,7 @@ app.post('/api/v1/migration/import', checkOrigin, writeLimiter, currentSession, 
     const records = req.body && req.body.records;
     if (!Array.isArray(records) || records.length < 1 || records.length > 250) return fail(res, 400, 'invalid_batch_size');
     for (const item of records) {
-      if (!item || !allowedCollection(item.collection)) return fail(res, 400, 'invalid_collection');
+      if (!item || !allowedCollection(item.collection) || SHOP_COLLECTIONS.includes(item.collection)) return fail(res, 400, 'invalid_collection');
       if (typeof item.legacyId !== 'string' || item.legacyId.length < 1 || item.legacyId.length > 200) return fail(res, 400, 'invalid_legacy_id');
       if (!item.data || typeof item.data !== 'object' || Array.isArray(item.data)) return fail(res, 400, 'invalid_record');
       if (Buffer.byteLength(JSON.stringify(item.data), 'utf8') > 64 * 1024) return fail(res, 413, 'record_too_large');
@@ -620,6 +629,7 @@ app.post('/api/v1/users/:id/password', checkOrigin, writeLimiter, currentSession
 
 
 registerWorkerRoutes(app, { pool, currentSession, checkOrigin, writeLimiter, fail });
+registerShopRoutes(app, { pool, currentSession, checkOrigin, writeLimiter, fail });
 
 /* Double-entry accounting API. Posted journals are immutable; corrections use a reversing journal. */
 app.get('/api/v1/projects/material-costs', currentSession, async (req, res, next) => {

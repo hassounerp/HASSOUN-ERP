@@ -136,4 +136,4 @@ async function lockAndCheckDelete(client, { collection, data }) {
   return { ok: true };
 }
 
-module.exports = { validDate, quantity, validateInventoryRecord, lockAndCheckMovement, lockAndCheckDelete, lockAndCheckItemChange, lockAndCheckItemDelete };
+module.exports = { lockScopes, balanceForScope, validDate, quantity, validateInventoryRecord, lockAndCheckMovement, lockAndCheckDelete, lockAndCheckItemChange, lockAndCheckItemDelete };

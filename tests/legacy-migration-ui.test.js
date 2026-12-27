@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const { COLLECTIONS } = require('../server/policy');
+const { SHOP_COLLECTIONS } = require('../server/shop');
 
 function migrationHelper() {
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
@@ -24,7 +25,8 @@ function migrationHelper() {
 
 test('renderer migration allowlist exactly matches server policy', () => {
   const { allowlist } = migrationHelper();
-  assert.deepEqual([...allowlist].sort(), [...COLLECTIONS].sort());
+  // Shop documents are created only by the server's own routes, never imported.
+  assert.deepEqual([...allowlist].sort(), [...COLLECTIONS].filter(c => !SHOP_COLLECTIONS.includes(c)).sort());
 });
 
 test('legacy snapshot batches preserve deterministic source indexes and split at 250 records', () => {

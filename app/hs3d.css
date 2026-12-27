@@ -79,3 +79,15 @@ body.hsw-lock{overflow:hidden}
 .hsx .hsw-info{max-height:88%}
 @media(max-width:800px){.hsx-view{height:240px}}
 @media print{.hsx,.hsw{display:none!important}}
+
+/* shop screen */
+.shop-tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0}
+.shop-tabs button{flex:1;white-space:nowrap;font:inherit;cursor:pointer;padding:13px 16px;border-radius:14px;background:#1b1e28;color:#eef1f7;border:1px solid rgba(255,255,255,.12)}
+.shop-tabs button.on{background:linear-gradient(180deg,#e02a49,#8f0d24);border-color:#ff5468}
+.shop-pane{padding:16px}
+.shop-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;margin-bottom:14px}
+.shop-form .wide{grid-column:span 2}
+.shop-form input,.shop-form select{width:100%;min-height:46px;font-size:16px}
+.shop-total{font-size:18px;margin:10px 0 16px}.shop-total b{font-size:24px}
+.shop-save{width:100%;min-height:52px;font-size:17px;margin-bottom:12px}
+@media(max-width:800px){.shop-form .wide{grid-column:1/-1}}

@@ -12,7 +12,7 @@ const stored=()=>{try{return localStorage.getItem(HIDE_KEY)==='1'}catch(_){retur
 /* ---------- which scene each section gets ---------- */
 const THEMES={
  site:['projects','projectItems','boq','quotations','changeOrders','tasks','siteDiary','projectControl','clientCertificates','subcontractCertificates','subcontracts'],
- store:['items','stock','purchases','issues'],
+ store:['items','stock','purchases','issues','shop'],
  fleet:['equipment','equipmentMoves','maintenance'],
  crew:['craftsmen','labor','employees','attendance','payroll','workerPunches','materialRequests'],
  money:['expenses','cheques','accounts','transfers','treasury','clientPayments','supplierPayments','subPayments','ledger','profit'],
@@ -41,7 +41,7 @@ function collect(id){
  // One source of truth for balances: the same function the stock table uses.
  const stock=()=>{const mins={};return Object.entries(typeof stockData==='function'?stockData():mins).map(([name,o])=>({name,min:num(o.min),q:num(o.q)}))};
  const stockCards=items=>items.map(i=>({title:String(i.name||'صنف'),value:Math.max(0,i.q),state:i.q<=i.min?'warn':'ok',rows:[['الرصيد',ar(i.q)],['الحد الأدنى',ar(i.min)]]}));
- if(id==='stock'||id==='items')return stockCards(stock());
+ if(id==='stock'||id==='items'||id==='shop')return stockCards(stock());
  if(id==='alerts')return [...stockCards(stock().filter(i=>i.q<=i.min)),...list('equipment').filter(e=>/صيانة|خارج/.test(e.condition||'')).map(e=>rec(e))];
  if(id==='balances'||id==='statements')return [...list('clients'),...list('suppliers')].map(r=>rec(r));
  if(id==='treasury'||id==='ledger')return list('accounts').map(r=>rec(r));
