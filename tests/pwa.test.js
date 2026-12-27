@@ -6,6 +6,13 @@ test('browser bridge uses same-origin cookie sessions and disables local-only lo
 test('service worker never caches API responses or non-GET requests',()=>{assert.match(sw,/request\.method!=='GET'/);assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);assert.match(sw,/STATIC=/);});
 test('web server serves PWA files from the same origin',()=>{const server=fs.readFileSync(path.join(__dirname,'..','server','server.js'),'utf8');assert.match(server,/express\.static\(webRoot/);assert.match(server,/app\.get\('\/'/);assert.match(server,/RENDER_EXTERNAL_URL/);});
 
+test('mobile app navigation keeps the correct primary tab selected for nested ERP sections',()=>{
+ assert.match(html,/matches:\['projects','projectItems','projectCosts','projectPayments','progressPayments'\]/);
+ assert.match(html,/matches:\['items','warehouses','stockMoves','inventoryMoves','equipment','equipmentMoves','issues'\]/);
+ assert.match(html,/const primary=tabs\.find\(tab=>tab\.id!=='more'&&tab\.matches\.includes\(current\)\)/);
+ assert.match(html,/aria-expanded/);
+ assert.match(html,/sideObserver\.observe\(side/);
+});
 test('mobile web layout keeps navigation off-canvas and exposes a menu control',()=>{
  const identity=fs.readFileSync(path.join(root,'hassoun-identity.css'),'utf8');
  assert.match(html,/class="btn secondary mobilemenu" onclick="toggleSide\(\)"/);
