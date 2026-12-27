@@ -100,7 +100,7 @@ debts:`<div class="shop-form">
  <div class="field"><label>الطريقة</label><select id="c_method"><option>نقدي</option><option>تحويل</option></select></div>
  ${accounts('c_account')}</div>
  <button type="button" class="btn shop-save" data-a="collect" data-save>✔ تسجيل التحصيل</button><div id="c_list"></div>`,
-history:`<div class="shop-form"><div class="field"><label>التاريخ</label><input id="h_date" type="date" value="${today()}"></div></div><div id="h_list"></div>`
+history:`<div class="shop-form"><div class="field"><label>التاريخ</label><input id="h_date" type="date" value="${today()}"></div><div class="field wide"><label>بحث في الفواتير والتحصيلات</label><input id="h_search" type="search" placeholder="رقم المستند أو اسم العميل أو طريقة الدفع" autocomplete="off"></div></div><div id="h_list"></div>`
 }}
 
 // Refreshes only the data parts, so a background sync never wipes what is being typed.
@@ -120,9 +120,9 @@ function update(){
  if(owed){const list=customers().filter(c=>c.balance>0);
   owed.innerHTML=list.length?`<div class="tablewrap"><table><thead><tr><th>العميل</th><th>المبيعات</th><th>المسدد</th><th>الباقي</th><th></th></tr></thead><tbody>${list.map(c=>`<tr><td>${h(c.name)}</td><td>${egp(c.sold)}</td><td>${egp(c.paid)}</td><td><b>${egp(c.balance)}</b></td><td><button type="button" class="btn secondary small" data-a="pick" data-n="${h(c.name)}">تحصيل</button> <button type="button" class="btn secondary small" data-a="statement" data-n="${h(c.name)}">كشف حساب</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>مفيش آجل على حد</b></div>';showOwed()}
  const hist=$('h_list');
- if(hist){const day=val('h_date'),match=r=>!day||r.date===day;
-  const docs=[...rows('shopSales').filter(match).map(r=>({kind:'sales',r,label:'فاتورة '+r.number,who:r.client||'عميل نقدي',amount:r.total,how:r.payment})),...rows('shopReceipts').filter(match).map(r=>({kind:'receipts',r,label:'تحصيل '+r.number,who:r.client,amount:r.amount,how:r.method}))].reverse();
-  hist.innerHTML=docs.length?`<div class="tablewrap"><table><thead><tr><th>المستند</th><th>العميل</th><th>المبلغ</th><th>الدفع</th><th>الحالة</th><th></th></tr></thead><tbody>${docs.map(d=>`<tr><td>${d.label}</td><td>${h(d.who)}</td><td>${egp(d.amount)}</td><td>${h(d.how)}</td><td>${live(d.r)?'<span class="tag">سليمة</span>':'<span class="tag red" title="'+h(d.r.cancelReason)+'">ملغاة</span>'}</td><td>${d.kind==='sales'?`<button type="button" class="btn secondary small" data-a="print" data-n="${d.r.number}">طباعة</button> `:''}${live(d.r)&&boss()?`<button type="button" class="btn danger small" data-a="cancel" data-k="${d.kind}" data-n="${d.r.number}">إلغاء</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>مفيش حركة في اليوم ده</b></div>'}
+ if(hist){const day=val('h_date'),query=space(val('h_search')).toLocaleLowerCase('ar'),match=r=>!day||r.date===day;
+  const docs=[...rows('shopSales').filter(match).map(r=>({kind:'sales',r,label:'فاتورة '+r.number,who:r.client||'عميل نقدي',amount:r.total,paid:r.paid,how:r.payment})),...rows('shopReceipts').filter(match).map(r=>({kind:'receipts',r,label:'تحصيل '+r.number,who:r.client,amount:r.amount,paid:r.amount,how:r.method}))].filter(d=>!query||[d.label,d.who,d.how,d.r.number].some(v=>String(v||'').toLocaleLowerCase('ar').includes(query))).reverse();
+  hist.innerHTML=docs.length?`<div class="tablewrap"><table><thead><tr><th>المستند</th><th>العميل</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الدفع</th><th>الحالة</th><th></th></tr></thead><tbody>${docs.map(d=>`<tr><td>${h(d.label)}</td><td>${h(d.who)}</td><td>${egp(d.amount)}</td><td>${egp(d.paid)}</td><td>${egp(d.kind==='sales'?Math.max(0,num(d.amount)-num(d.paid)):0)}</td><td>${h(d.how)}</td><td>${live(d.r)?'<span class="tag">سليمة</span>':'<span class="tag red" title="'+h(d.r.cancelReason)+'">ملغاة</span>'}</td><td><button type="button" class="btn secondary small" data-a="${d.kind==='sales'?'print':'printReceipt'}" data-n="${h(d.r.number)}">طباعة</button> ${live(d.r)&&boss()?`<button type="button" class="btn danger small" data-a="cancel" data-k="${d.kind}" data-n="${h(d.r.number)}">إلغاء</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>مفيش حركة مطابقة</b>جرّب تغيير التاريخ أو كلمة البحث.</div>'}
 }
 const findStock=text=>stockList().find(o=>stockLabel(o)===space(text))||stockList().find(o=>o.item===space(text));
 function showStock(){const o=findStock(val('s_item')),el=$('s_stock');if(!el)return;const inCart=o?state.cart.filter(l=>l.item===o.item&&l.warehouse===o.warehouse).reduce((a,l)=>a+l.qty,0):0;el.textContent=o?'المتاح: '+(o.q-inCart)+' '+o.unit:''}
@@ -131,6 +131,10 @@ function showOwed(){const el=$('c_owed');if(!el)return;const c=customers().find(
 function printSale(n){
  const s=rows('shopSales').find(x=>String(x.number)===String(n));if(!s)return;
  showDoc(head('فاتورة مبيعات رقم '+s.number+(live(s)?'':' — ملغاة'),s.date)+`<p>العميل: ${h(s.client||'عميل نقدي')} — الدفع: ${h(s.payment)} — البائع: ${h(s.seller)}</p><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${s.lines.map(l=>`<tr><td>${h(l.item)}</td><td>${l.qty}</td><td>${egp(l.price)}</td><td>${egp(l.total)}</td></tr>`).join('')}</tbody></table><p><b>الإجمالي: ${egp(s.total)} — المدفوع: ${egp(s.paid)} — الباقي: ${egp(s.total-s.paid)}</b></p>`+sigs(['البائع','المستلم']));
+}
+function printReceipt(n){
+ const r=rows('shopReceipts').find(x=>String(x.number)===String(n));if(!r)return;
+ showDoc(head('إيصال تحصيل رقم '+r.number+(live(r)?'':' — ملغى'),r.date)+`<p>استلمنا من: ${h(r.client)}</p><p>طريقة التحصيل: ${h(r.method)} — الخزينة / البنك: ${h(r.account||'غير محدد')}</p><h2>المبلغ المحصل: ${egp(r.amount)}</h2><p>المستلم: ${h(r.receiver||'')}</p><p>ملاحظات: ${h(r.notes||'—')}</p>`+sigs(['المستلم','العميل']));
 }
 
 async function act(button){
@@ -177,6 +181,7 @@ async function act(button){
  if(a==='pick'){$('c_client').value=button.dataset.n;showOwed();$('c_amount').focus();return}
  if(a==='statement'){showDoc(stmtHTML('shop',button.dataset.n,'',''));return}
  if(a==='print'){printSale(button.dataset.n);return}
+ if(a==='printReceipt'){printReceipt(button.dataset.n);return}
  if(a==='cancel'){
   const kind=button.dataset.k,doc=rows(kind==='sales'?'shopSales':'shopReceipts').find(x=>String(x.number)===button.dataset.n);
   const reason=doc&&prompt('سبب الإلغاء؟');if(!reason)return;
@@ -193,7 +198,7 @@ function draw(c){
  if(state.cart.length&&$('s_client')){$('s_client').value=keep.client;$('s_payment').value=keep.payment||PAY[0]}
  const root=c.querySelector('.shop');
  root.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)act(b)});
- root.addEventListener('input',e=>{if(e.target.id==='s_item'){const o=findStock(e.target.value);if(o&&o.price&&!val('s_price'))$('s_price').value=o.price;showStock()}if(e.target.id==='c_client')showOwed()});
+ root.addEventListener('input',e=>{if(e.target.id==='s_item'){const o=findStock(e.target.value);if(o&&o.price&&!val('s_price'))$('s_price').value=o.price;showStock()}if(e.target.id==='c_client')showOwed();if(e.target.id==='h_search')update()});
  root.addEventListener('change',e=>{if(e.target.id==='s_payment')$('s_paidBox').hidden=e.target.value!=='آجل';if(e.target.id==='h_date')update()});
  update();
 }
