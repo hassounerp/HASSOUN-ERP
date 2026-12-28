@@ -89,7 +89,7 @@ function create(){
  const el=document.createElement('section');el.className='hsx';el.setAttribute('aria-label','مجسم القسم');
  el.innerHTML='<div class="hsx-bar"><b class="hsx-title"></b><span class="hsx-count"></span><button type="button" data-a="quality" aria-pressed="false">جودة: متوازنة</button><button type="button" data-a="rotate" aria-pressed="true">حركة تلقائية: تشغيل</button><button type="button" data-a="reset">إعادة ضبط المشهد</button><button type="button" data-a="hide"></button><button type="button" data-a="full" aria-label="تكبير المشهد">⛶</button></div><div class="hsx-view"><canvas tabindex="0" role="img" aria-label="مجسم تفاعلي ثلاثي الأبعاد لسجلات القسم"></canvas><div class="hsw-labels"></div><div class="hsw-info" hidden></div></div>';
  const view=el.querySelector('.hsx-view'),canvas=view.querySelector('canvas'),layer=view.querySelector('.hsw-labels'),card=view.querySelector('.hsw-info'),hide=el.querySelector('[data-a=hide]'),full=el.querySelector('[data-a=full]'),qualityButton=el.querySelector('[data-a=quality]'),rotateButton=el.querySelector('[data-a=rotate]'),resetButton=el.querySelector('[data-a=reset]');
- let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})}catch(_){return null}
+ let renderer,environmentTexture=null;try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})}catch(_){return null}
  renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  let quality=small?'balanced':'high';
@@ -115,7 +115,7 @@ function create(){
  scene.add(new T.HemisphereLight(0xaac4ff,0x301c20,.2));
  const a=new T.PointLight(0xff2038,1.3,40);a.position.set(-14,4,9);scene.add(a);const b=new T.PointLight(0x3b9dff,1.1,40);b.position.set(14,6,-9);scene.add(b);
  const camera=new T.PerspectiveCamera(30,1,1,300),ray=new T.Raycaster(),v=new T.Vector3();
- let id='',signature='',root=null,tick=[],labels=[],size={w:12,d:8,h:3},theta=.35,zoom=1,autoRotate=true,drag=null,moved=0,visible=true,raf=0,timer=0,last=0,disposed=false,environmentTexture=null;
+ let id='',signature='',root=null,tick=[],labels=[],size={w:12,d:8,h:3},theta=.35,zoom=1,autoRotate=true,drag=null,moved=0,visible=true,raf=0,timer=0,last=0,disposed=false;
 
  function info(item){
   card.hidden=!item;card.textContent='';if(!item)return;
