@@ -163,3 +163,12 @@ test('keyboard focus remains clearly visible and touch controls avoid delayed ta
  assert.match(identity,/touch-action:manipulation/);
  assert.match(identity,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test('3D section scenes initialize the environment texture before first use',()=>{
+ const scenes=fs.readFileSync(path.join(root,'hsscenes.js'),'utf8');
+ const declaration=scenes.indexOf('let renderer,environmentTexture=null;');
+ const firstUse=scenes.indexOf('environmentTexture=pmrem.fromScene');
+ assert.ok(declaration>=0,'environment texture must be declared in the create scope');
+ assert.ok(firstUse>declaration,'environment texture must be initialized only after its declaration');
+ assert.equal((scenes.match(/environmentTexture=null/g)||[]).length,1,'environment texture must have one lexical declaration');
+});
