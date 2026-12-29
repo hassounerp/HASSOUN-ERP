@@ -170,5 +170,5 @@ test('3D section scenes initialize the environment texture before first use',()=
  const firstUse=scenes.indexOf('environmentTexture=pmrem.fromScene');
  assert.ok(declaration>=0,'environment texture must be declared in the create scope');
  assert.ok(firstUse>declaration,'environment texture must be initialized only after its declaration');
- assert.equal((scenes.match(/environmentTexture=null/g)||[]).length,1,'environment texture must have one lexical declaration');
+ assert.equal((scenes.match(/\blet\s+renderer\s*,\s*environmentTexture\s*=\s*null\s*;/g)||[]).length,1,'environment texture must have one lexical declaration');
 });
