@@ -47,11 +47,15 @@
       return map;
     }
 
-    function applyRemote(name, item) {
+    function validateRemoteRecord(item) {
       if (!isObject(item) || typeof item.id !== 'string' || !Number.isInteger(item.version) || item.version < 1 ||
           !Number.isSafeInteger(item.cursor) || item.cursor < 0 || !isObject(item.data)) {
         throw new SyncError('invalid_server_record');
       }
+    }
+
+    function applyRemote(name, item) {
+      validateRemoteRecord(item);
       const map = collectionMap(name);
       const deleted = tombstones.get(name);
       // Compare against both visible records and deletion watermarks. A tombstone
@@ -94,9 +98,12 @@
               !Number.isSafeInteger(response.nextCursor) || response.nextCursor < cursor) {
             throw new SyncError('invalid_sync_page');
           }
-          for (const item of response.records) applyRemote(name, item);
           const next = response.nextCursor;
           if (response.records.length && next <= cursor) throw new SyncError('sync_cursor_did_not_advance');
+          // Validate the complete page before mutating the cache. A malformed
+          // later row must not leave a partially applied page visible locally.
+          for (const item of response.records) validateRemoteRecord(item);
+          for (const item of response.records) applyRemote(name, item);
           cursor = next;
           cursors.set(name, cursor);
           if (response.records.length < pageSize) break;
