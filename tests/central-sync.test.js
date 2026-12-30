@@ -163,6 +163,23 @@ test('reports delete version conflicts without removing the cached record', asyn
   assert.deepEqual(sync.metadata('clients', id1), { version: 6, cursor: 12 });
 });
 
+test('does not partially apply a page containing a malformed record', async () => {
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async () => ({
+      records: [
+        { id: id1, data: { name: 'Valid first row' }, version: 1, cursor: 1 },
+        { id: id2, data: null, version: 1, cursor: 2 }
+      ],
+      nextCursor: 2
+    })
+  });
+
+  await assert.rejects(sync.pullCollection('clients'), error => error.code === 'invalid_server_record');
+  assert.deepEqual(sync.snapshot().clients, []);
+  assert.equal(sync.getCursor('clients'), 0);
+});
+
 test('rejects malformed pages and cursor regressions', async () => {
   const sync = createCentralSync({ collections: ['clients'], request: async () => ({ records: [], nextCursor: -1 }) });
   await assert.rejects(sync.pullCollection('clients'), e => e.code === 'invalid_sync_page');
