@@ -43,6 +43,41 @@ test('applies server tombstones without exposing deleted rows', async () => {
   assert.deepEqual(sync.snapshot().clients, []);
 });
 
+test('rejects a create response for a different record ID without caching it', async () => {
+  const sync = createCentralSync({
+    collections: ['clients'],
+    makeId: () => id1,
+    request: async () => ({
+      record: { id: id2, data: { name: 'Wrong record' }, version: 1, cursor: 1 }
+    })
+  });
+
+  await assert.rejects(sync.create('clients', { name: 'Expected record' }), error =>
+    error instanceof SyncError && error.code === 'invalid_create_response');
+  assert.deepEqual(sync.snapshot().clients, []);
+});
+
+test('rejects an update response for a different record ID without changing the cache', async () => {
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async (path, method, body) => {
+      if (method === 'GET') return {
+        records: [{ id: id1, data: { name: 'Original' }, version: 2, cursor: 4 }],
+        nextCursor: 4
+      };
+      return {
+        record: { id: id2, data: body.data, version: 3, cursor: 5 }
+      };
+    }
+  });
+
+  await sync.pullCollection('clients');
+  await assert.rejects(sync.update('clients', id1, { name: 'Changed' }), error =>
+    error instanceof SyncError && error.code === 'invalid_update_response');
+  assert.deepEqual(sync.snapshot().clients, [{ name: 'Original', _syncId: id1 }]);
+  assert.deepEqual(sync.metadata('clients', id1), { version: 2, cursor: 4 });
+});
+
 test('creates UUID-backed records and tracks the server version', async () => {
   let sent;
   const sync = createCentralSync({
