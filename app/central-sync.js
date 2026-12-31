@@ -147,7 +147,7 @@
         throw new SyncError('invalid_generated_uuid');
       }
       const response = await options.request('/api/v1/records/' + encodeURIComponent(name), 'POST', { id, data });
-      if (!isObject(response) || !isObject(response.record)) throw new SyncError('invalid_create_response');
+      if (!isObject(response) || !isObject(response.record) || response.record.id !== id) throw new SyncError('invalid_create_response');
       const row = response.record;
       applyRemote(name, { ...row, cursor: Number.isSafeInteger(row.cursor) ? row.cursor : (cursors.get(name) || 0), deletedAt: row.deletedAt || null });
       return { id, record: row };
@@ -160,7 +160,7 @@
       try {
         const response = await options.request('/api/v1/records/' + encodeURIComponent(name), 'POST',
           { id, data }, { ifMatch: current.version });
-        if (!isObject(response) || !isObject(response.record)) throw new SyncError('invalid_update_response');
+        if (!isObject(response) || !isObject(response.record) || response.record.id !== id) throw new SyncError('invalid_update_response');
         const row = response.record;
         applyRemote(name, { ...row, cursor: Number.isSafeInteger(row.cursor) ? row.cursor : current.cursor, deletedAt: row.deletedAt || null });
         return { id, record: row };
