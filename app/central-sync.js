@@ -100,9 +100,12 @@
           }
           const next = response.nextCursor;
           if (response.records.length && next <= cursor) throw new SyncError('sync_cursor_did_not_advance');
-          // Validate the complete page before mutating the cache. A malformed
-          // later row must not leave a partially applied page visible locally.
-          for (const item of response.records) validateRemoteRecord(item);
+          // Every returned change must belong to the requested cursor window.
+          // Reject out-of-window rows before mutating the cache or advancing the cursor.
+          for (const item of response.records) {
+            validateRemoteRecord(item);
+            if (item.cursor <= cursor || item.cursor > next) throw new SyncError('invalid_sync_page_cursor');
+          }
           for (const item of response.records) applyRemote(name, item);
           cursor = next;
           cursors.set(name, cursor);
