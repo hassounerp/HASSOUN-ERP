@@ -215,6 +215,24 @@ test('does not partially apply a page containing a malformed record', async () =
   assert.equal(sync.getCursor('clients'), 0);
 });
 
+test('rejects records outside the requested cursor window without applying the page', async () => {
+  const sync = createCentralSync({
+    collections: ['clients'],
+    request: async () => ({
+      records: [
+        { id: id1, data: { name: 'Valid row' }, version: 1, cursor: 4 },
+        { id: id2, data: { name: 'Out of window' }, version: 1, cursor: 11 }
+      ],
+      nextCursor: 10
+    })
+  });
+
+  await assert.rejects(sync.pullCollection('clients'), error =>
+    error instanceof SyncError && error.code === 'invalid_sync_page_cursor');
+  assert.deepEqual(sync.snapshot().clients, []);
+  assert.equal(sync.getCursor('clients'), 0);
+});
+
 test('rejects malformed pages and cursor regressions', async () => {
   const sync = createCentralSync({ collections: ['clients'], request: async () => ({ records: [], nextCursor: -1 }) });
   await assert.rejects(sync.pullCollection('clients'), e => e.code === 'invalid_sync_page');
