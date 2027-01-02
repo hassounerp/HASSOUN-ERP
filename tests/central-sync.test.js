@@ -364,7 +364,7 @@ test('deleting locally blocks an in-flight stale pull from restoring the row', a
       };
       await gate;
       return {
-        records: [{ id: id1, data: { name: 'Delayed old copy' }, version: 5, cursor: 5 }],
+        records: [{ id: id1, data: { name: 'Delayed old copy' }, version: 5, cursor: 6 }],
         nextCursor: 6
       };
     }
